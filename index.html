@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrakritiCare AHMS — Ayurvedic Hospital Management System</title>
+  <link rel="icon" type="image/svg+xml" href="assets/images/logo.svg" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Bootstrap 5 CSS (grid & utility primitives) -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+
+  <!-- Custom AHMS Stylesheets -->
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <link rel="stylesheet" href="assets/css/dashboard.css" />
+  <link rel="stylesheet" href="assets/css/responsive.css" />
+</head>
+<body>
+  <!-- LOGIN VIEW -->
+  <div id="login-view" class="login-wrapper"></div>
+
+  <!-- MAIN APPLICATION SHELL -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- DEMO MODE TOP BAR -->
+    <div id="demo-banner" class="demo-banner">
+      <div class="demo-banner-left">
+        <span class="demo-pill"><i data-lucide="sparkles"></i> DEMO MODE</span>
+        <span class="demo-banner-text">Interactive Ayurvedic Hospital Prototype — All departments share live local data</span>
+      </div>
+      <div class="demo-banner-right">
+        <label for="demo-role-switcher" class="demo-switch-label">Switch Role:</label>
+        <select id="demo-role-switcher" class="demo-role-select" title="Instant Role Switch for Client Presentation">
+          <option value="admin">Super Admin (admin)</option>
+          <option value="receptionist">Receptionist (reception)</option>
+          <option value="doctor">Doctor (doctor)</option>
+          <option value="lab">Lab Technician (lab)</option>
+          <option value="pharmacy">Pharmacist (pharmacy)</option>
+          <option value="patient">Patient Portal (patient)</option>
+        </select>
+        <button id="btn-start-tour-banner" class="btn-demo-action" title="Start Interactive Guided Tour">
+          <i data-lucide="compass"></i> <span>Guided Tour</span>
+        </button>
+        <button id="btn-reset-demo-banner" class="btn-demo-action btn-demo-subtle" title="Reset Demo Data">
+          <i data-lucide="rotate-ccw"></i> <span>Reset Data</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="app-body">
+      <!-- SIDEBAR OVERLAY (MOBILE) -->
+      <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+      <!-- SIDEBAR -->
+      <aside id="sidebar" class="sidebar">
+        <div class="sidebar-header">
+          <div class="brand-lockup">
+            <img src="assets/images/logo.svg" alt="AHMS Logo" class="brand-logo" />
+            <div class="brand-text">
+              <div id="sidebar-hospital-name" class="brand-title">PrakritiCare</div>
+              <div class="brand-subtitle">Ayurvedic HMS</div>
+            </div>
+          </div>
+          <button id="btn-collapse-sidebar" class="icon-btn sidebar-toggle-btn" title="Collapse Sidebar">
+            <i data-lucide="panel-left-close"></i>
+          </button>
+        </div>
+
+        <div id="sidebar-role-badge" class="sidebar-role-card"></div>
+
+        <nav id="sidebar-nav" class="sidebar-nav" aria-label="Primary Navigation"></nav>
+
+        <div class="sidebar-footer">
+          <button id="btn-sidebar-tour" class="sidebar-footer-btn">
+            <i data-lucide="help-circle"></i>
+            <span>Interactive Product Tour</span>
+          </button>
+          <button id="btn-sidebar-logout" class="sidebar-footer-btn text-danger-soft">
+            <i data-lucide="log-out"></i>
+            <span>Sign Out</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- MAIN WORKSPACE -->
+      <div class="main-wrapper">
+        <!-- TOP NAVIGATION BAR -->
+        <header class="topbar">
+          <div class="topbar-left">
+            <button id="btn-mobile-menu" class="icon-btn mobile-only" title="Open Menu">
+              <i data-lucide="menu"></i>
+            </button>
+            <div class="breadcrumb-wrap">
+              <nav id="breadcrumb-nav" class="breadcrumb-nav" aria-label="Breadcrumb"></nav>
+            </div>
+          </div>
+
+          <div class="topbar-center">
+            <div class="global-search-box" id="global-search-container">
+              <i data-lucide="search" class="search-icon"></i>
+              <input type="text" id="global-search-input" placeholder="Search patients, IDs, doctors, invoices..." autocomplete="off" />
+              <div id="global-search-results" class="search-dropdown hidden"></div>
+            </div>
+          </div>
+
+          <div class="topbar-right">
+            <button id="btn-restart-tour" class="topbar-pill-btn" title="Restart Guided Tour for Current Role">
+              <i data-lucide="map"></i>
+              <span class="hide-sm">Tour</span>
+            </button>
+
+            <!-- Notification Bell -->
+            <div class="dropdown-anchor" id="notification-anchor">
+              <button id="btn-notifications" class="icon-btn notification-btn" title="Notifications">
+                <i data-lucide="bell"></i>
+                <span id="notification-badge" class="notif-badge hidden">0</span>
+              </button>
+              <div id="notification-dropdown" class="popover-panel notification-panel hidden"></div>
+            </div>
+
+            <!-- User Profile Menu -->
+            <div class="dropdown-anchor" id="profile-anchor">
+              <button id="btn-user-profile" class="user-profile-btn">
+                <div id="topbar-user-avatar" class="user-avatar">AD</div>
+                <div class="user-meta hide-sm">
+                  <div id="topbar-user-name" class="user-name">User</div>
+                  <div id="topbar-user-role" class="user-role">Role</div>
+                </div>
+                <i data-lucide="chevron-down" class="chevron-icon hide-sm"></i>
+              </button>
+              <div id="profile-dropdown" class="popover-panel profile-panel hidden"></div>
+            </div>
+          </div>
+        </header>
+
+        <!-- DYNAMIC PAGE CONTENT -->
+        <main id="main-content" class="main-content"></main>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHARED MODAL CONTAINER -->
+  <div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true"></div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- INTERACTIVE GUIDED TOUR LAYER -->
+  <div id="tour-overlay-root" class="tour-overlay-root hidden"></div>
+
+  <!-- PRINT SHEET CONTAINER -->
+  <div id="print-sheet" class="print-sheet"></div>
+
+  <!-- Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+
+  <!-- AHMS Modular Scripts (Classic order for zero-backend file:// and http:// compatibility) -->
+  <script src="assets/js/storage.js"></script>
+  <script src="assets/js/data-service.js"></script>
+  <script src="assets/js/ui-helpers.js"></script>
+  <script src="assets/js/notifications.js"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/billing.js"></script>
+  <script src="assets/js/admin.js"></script>
+  <script src="assets/js/receptionist.js"></script>
+  <script src="assets/js/doctor.js"></script>
+  <script src="assets/js/laboratory.js"></script>
+  <script src="assets/js/pharmacy.js"></script>
+  <script src="assets/js/patient.js"></script>
+  <script src="assets/js/guided-tour.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

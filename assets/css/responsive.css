@@ -1,0 +1,114 @@
+/* ==========================================================================
+   PrakritiCare AHMS — Responsive Rules (Tablet & Mobile)
+   ========================================================================== */
+
+@media (max-width: 1120px) {
+  .demo-banner-text {
+    display: none;
+  }
+  .login-wrapper {
+    grid-template-columns: 1fr;
+  }
+  .login-brand-pane {
+    padding: 32px 28px;
+  }
+  .login-hero {
+    margin: 22px 0;
+  }
+  .login-hero h1 {
+    font-size: 25px;
+  }
+  .login-form-pane {
+    padding: 28px 20px;
+  }
+}
+
+@media (max-width: 960px) {
+  .mobile-only {
+    display: inline-flex;
+  }
+  .sidebar-toggle-btn {
+    display: none;
+  }
+  .sidebar {
+    position: fixed;
+    top: var(--demo-banner-height);
+    left: 0;
+    bottom: 0;
+    width: var(--sidebar-width);
+    transform: translateX(-100%);
+    box-shadow: var(--shadow-lg);
+    z-index: 1100;
+  }
+  .sidebar.mobile-open {
+    transform: translateX(0);
+  }
+  .sidebar-backdrop.active {
+    display: block;
+    position: fixed;
+    inset: 0;
+    top: var(--demo-banner-height);
+    background: rgba(20, 38, 30, 0.42);
+    z-index: 1080;
+  }
+  .topbar {
+    padding: 0 14px;
+  }
+  .main-content {
+    padding: 16px;
+  }
+  .topbar-center {
+    max-width: 240px;
+  }
+}
+
+@media (max-width: 680px) {
+  .demo-banner {
+    height: auto;
+    padding: 6px 12px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .demo-switch-label {
+    display: none;
+  }
+  .btn-demo-action span {
+    display: none;
+  }
+  .topbar-center {
+    display: none;
+  }
+  .hide-sm {
+    display: none !important;
+  }
+  .notification-panel {
+    width: calc(100vw - 24px);
+    right: -46px;
+  }
+  .login-feature-list,
+  .demo-cred-grid {
+    grid-template-columns: 1fr;
+  }
+  .queue-grid {
+    grid-template-columns: 1fr;
+  }
+  .kpi-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .page-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .modal-root {
+    padding: 10px;
+  }
+  .modal-body-ahms {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 420px) {
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
