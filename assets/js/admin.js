@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PrakritiCare AHMS — Super Admin Module (Dashboard, Doctors, Staff, Master Data, Reports)
+   ApexCare HMS — Super Admin Module (Dashboard, Doctors, Staff, Master Data, Reports)
    ========================================================================== */
 
 window.AHMS = window.AHMS || {};
@@ -22,6 +22,8 @@ window.AHMS = window.AHMS || {};
         case 'admin-doctors': this.renderDoctors(container); break;
         case 'admin-employees': this.renderEmployees(container); break;
         case 'admin-patients': AHMS.Receptionist.renderPatients(container, { readOnlyQuick: false, isAdmin: true }); break;
+        case 'admin-ipd': AHMS.IPD.renderWardAndBedsView(container, { isAdmin: true }); break;
+        case 'admin-ot': AHMS.IPD.renderOTSchedule(container, { isAdmin: true }); break;
         case 'admin-billing': AHMS.Billing.render(container, { isAdmin: true }); break;
         case 'admin-master': this.renderMasterData(container); break;
         case 'admin-hospital': this.renderHospitalSettings(container); break;
@@ -41,6 +43,9 @@ window.AHMS = window.AHMS || {};
       const invoices = AHMS.Data.getInvoices();
       const labOrders = AHMS.Data.getLabOrders();
       const prescriptions = AHMS.Data.getPrescriptions();
+      const beds = AHMS.Data.getBeds();
+      const admissions = AHMS.Data.getAdmissions();
+      const surgeries = AHMS.Data.getSurgeries();
       const today = new Date().toISOString().split('T')[0];
 
       const todayApts = appointments.filter((a) => a.date === today && a.status !== 'Cancelled');
@@ -48,12 +53,14 @@ window.AHMS = window.AHMS || {};
       const pendingBills = invoices.filter((i) => ['Pending', 'Partial'].includes(i.status));
       const pendingLabs = labOrders.filter((l) => l.status !== 'Report Ready');
       const pendingRx = prescriptions.filter((r) => r.status !== 'Dispensed');
+      const occBeds = beds.filter((b) => b.status === 'Occupied').length;
+      const occPct = beds.length ? Math.round((occBeds / beds.length) * 100) : 0;
 
       container.innerHTML = `
         <div class="page-header">
           <div>
             <h1 class="page-title">Hospital Executive Dashboard</h1>
-            <p class="page-subtitle">Real-time operational overview across reception, consultation, laboratory, pharmacy & finance</p>
+            <p class="page-subtitle">Real-time operational metrics across OPD, ER, IPD Wards, OT, Diagnostics, Pharmacy &amp; TPA Billing</p>
           </div>
           <div class="page-actions">
             <button class="btn-ahms btn-outline-ahms" id="adm-export-json"><i data-lucide="download"></i> Export JSON</button>
@@ -66,37 +73,37 @@ window.AHMS = window.AHMS || {};
             <div>
               <div class="kpi-label">Total Patients</div>
               <div class="kpi-value">${patients.length}</div>
-              <div class="kpi-sub">${patients.filter((p) => p.workflowStatus !== 'Visit Completed').length} active in hospital flow</div>
+              <div class="kpi-sub">${patients.filter((p) => p.workflowStatus !== 'Visit / Discharge Completed').length} active in care flow</div>
             </div>
             <div class="kpi-icon sage"><i data-lucide="users"></i></div>
           </div>
           <div class="kpi-card">
             <div>
-              <div class="kpi-label">Today's Appointments</div>
-              <div class="kpi-value">${todayApts.length}</div>
-              <div class="kpi-sub">${appointments.length} total scheduled</div>
+              <div class="kpi-label">Bed Occupancy (IPD)</div>
+              <div class="kpi-value">${occBeds} / ${beds.length}</div>
+              <div class="kpi-sub">${occPct}% occupied · ${admissions.filter((a) => a.status === 'Admitted').length} active IPD</div>
             </div>
-            <div class="kpi-icon info"><i data-lucide="calendar-check"></i></div>
+            <div class="kpi-icon info"><i data-lucide="bed-double"></i></div>
           </div>
           <div class="kpi-card">
             <div>
-              <div class="kpi-label">Active Doctors</div>
-              <div class="kpi-value">${doctors.filter((d) => d.status === 'Active').length}</div>
-              <div class="kpi-sub">${doctors.filter((d) => d.availability === 'Available').length} available today</div>
+              <div class="kpi-label">Today's OPD &amp; OT</div>
+              <div class="kpi-value">${todayApts.length} / ${surgeries.filter((s) => s.status !== 'Cancelled').length}</div>
+              <div class="kpi-sub">${doctors.filter((d) => d.availability === 'Available').length} doctors on duty today</div>
             </div>
             <div class="kpi-icon beige"><i data-lucide="stethoscope"></i></div>
           </div>
           <div class="kpi-card">
             <div>
-              <div class="kpi-label">Collected Revenue</div>
+              <div class="kpi-label">Collected / TPA Revenue</div>
               <div class="kpi-value">${AHMS.UI.formatCurrency(totalRevenue)}</div>
-              <div class="kpi-sub">${pendingBills.length} pending bills</div>
+              <div class="kpi-sub">${pendingBills.length} pending / partial bills</div>
             </div>
             <div class="kpi-icon sage"><i data-lucide="indian-rupee"></i></div>
           </div>
           <div class="kpi-card">
             <div>
-              <div class="kpi-label">Pending Lab Tests</div>
+              <div class="kpi-label">Pending Diagnostics</div>
               <div class="kpi-value">${pendingLabs.length}</div>
               <div class="kpi-sub">${labOrders.filter((l) => l.status === 'Report Ready').length} reports published</div>
             </div>
@@ -104,7 +111,7 @@ window.AHMS = window.AHMS || {};
           </div>
           <div class="kpi-card">
             <div>
-              <div class="kpi-label">Pending Medicine Orders</div>
+              <div class="kpi-label">Pending Pharmacy Rx</div>
               <div class="kpi-value">${pendingRx.length}</div>
               <div class="kpi-sub">${prescriptions.filter((r) => r.status === 'Dispensed').length} dispensed</div>
             </div>
@@ -116,7 +123,7 @@ window.AHMS = window.AHMS || {};
           <div class="col-lg-7">
             <div class="ahms-card">
               <div class="ahms-card-header">
-                <div class="ahms-card-title"><i data-lucide="trending-up"></i> Department Activity & Patient Registrations</div>
+                <div class="ahms-card-title"><i data-lucide="trending-up"></i> Hospital Clinical &amp; Operational Volume</div>
               </div>
               <div class="ahms-card-body">
                 <div class="chart-box"><canvas id="chart-dept-activity"></canvas></div>
@@ -144,12 +151,12 @@ window.AHMS = window.AHMS || {};
               </div>
               <div class="table-wrap">
                 <table class="ahms-table">
-                  <thead><tr><th>Patient</th><th>Mobile</th><th>Current Workflow Stage</th><th>Updated</th></tr></thead>
+                  <thead><tr><th>Patient</th><th>Care Type</th><th>Current Workflow Stage</th><th>Updated</th></tr></thead>
                   <tbody>
                     ${patients.slice(0, 6).map((p) => `
                       <tr>
-                        <td><strong>${AHMS.UI.esc(p.fullName)}</strong><br/><small style="color:var(--text-muted);">${p.id}</small></td>
-                        <td>${AHMS.UI.esc(p.mobile)}</td>
+                        <td><strong>${AHMS.UI.esc(p.fullName)}</strong><br/><small style="color:var(--text-muted);">${p.id} · ${AHMS.UI.esc(p.mobile)}</small></td>
+                        <td><span class="status-badge badge-neutral">${AHMS.UI.esc(p.patientType || 'OPD')}</span></td>
                         <td>${AHMS.UI.statusBadge(p.workflowStatus)}</td>
                         <td><small style="color:var(--text-muted);">${AHMS.UI.timeAgo(p.updated_at)}</small></td>
                       </tr>
@@ -162,7 +169,7 @@ window.AHMS = window.AHMS || {};
           <div class="col-lg-5">
             <div class="ahms-card">
               <div class="ahms-card-header">
-                <div class="ahms-card-title"><i data-lucide="activity"></i> Recent Department Logs</div>
+                <div class="ahms-card-title"><i data-lucide="activity"></i> Recent Department Audit Logs</div>
                 <button class="btn-ahms btn-sm-ahms btn-outline-ahms" id="adm-view-all-logs">View All</button>
               </div>
               <div class="ahms-card-body" style="padding:12px 16px;">
@@ -181,13 +188,16 @@ window.AHMS = window.AHMS || {};
         </div>
       `;
 
-      // Render Chart.js charts
       if (window.Chart) {
-        const revMap = { Registration: 0, Consultation: 0, Laboratory: 0, Medicine: 0, Treatment: 0 };
+        const revMap = { Registration: 0, Consultation: 0, Diagnostics: 0, 'IPD & OT': 0, Medicine: 0 };
         invoices.filter((i) => i.status !== 'Refunded').forEach((inv) => {
           (inv.items || []).forEach((it) => {
-            const k = revMap[it.category] !== undefined ? it.category : 'Treatment';
-            revMap[k] += Number(it.amount) || 0;
+            const amt = Number(it.amount) || 0;
+            if (it.category === 'Registration') revMap.Registration += amt;
+            else if (it.category === 'Consultation') revMap.Consultation += amt;
+            else if (['Laboratory', 'Radiology', 'Cardiology'].includes(it.category)) revMap.Diagnostics += amt;
+            else if (['IPD Room & Bed', 'Surgery / OT', 'Treatment'].includes(it.category)) revMap['IPD & OT'] += amt;
+            else if (it.category === 'Medicine') revMap.Medicine += amt;
           });
         });
 
@@ -196,18 +206,19 @@ window.AHMS = window.AHMS || {};
           activeCharts.push(new Chart(ctx1, {
             type: 'bar',
             data: {
-              labels: ['Patients', 'Appointments', 'Consultations', 'Lab Orders', 'Prescriptions', 'Invoices'],
+              labels: ['Patients', 'Appointments', 'Consults', 'IPD Adms', 'OT Cases', 'Diagnostics', 'Invoices'],
               datasets: [{
                 label: 'Active Records',
                 data: [
                   patients.length,
                   appointments.length,
                   AHMS.Data.getConsultations().length,
+                  admissions.length,
+                  surgeries.length,
                   labOrders.length,
-                  prescriptions.length,
                   invoices.length
                 ],
-                backgroundColor: ['#1B4332', '#2D6A4F', '#40916C', '#52B788', '#A98754', '#74C69D'],
+                backgroundColor: ['#082F49', '#0B4A6F', '#0E7490', '#0891B2', '#0F766E', '#06B6D4', '#38BDF8'],
                 borderRadius: 8
               }]
             },
@@ -228,7 +239,7 @@ window.AHMS = window.AHMS || {};
               labels: Object.keys(revMap),
               datasets: [{
                 data: Object.values(revMap),
-                backgroundColor: ['#D8C8AE', '#1B4332', '#40916C', '#52B788', '#A98754'],
+                backgroundColor: ['#94A3B8', '#0B4A6F', '#0891B2', '#0F766E', '#38BDF8'],
                 borderWidth: 2,
                 borderColor: '#FFFFFF'
               }]
@@ -260,8 +271,8 @@ window.AHMS = window.AHMS || {};
       container.innerHTML = `
         <div class="page-header">
           <div>
-            <h1 class="page-title">Doctor Management</h1>
-            <p class="page-subtitle">Manage Ayurvedic physicians, specializations, schedules, and consultation fees</p>
+            <h1 class="page-title">Doctor &amp; Specialist Management</h1>
+            <p class="page-subtitle">Manage multi-specialty consultants, qualifications, OPD schedules &amp; consultation fees</p>
           </div>
           <div class="page-actions">
             <button class="btn-ahms btn-primary-ahms" id="btn-add-doctor"><i data-lucide="user-plus"></i> Add Doctor</button>
@@ -270,17 +281,17 @@ window.AHMS = window.AHMS || {};
 
         <div class="ahms-card">
           <div class="ahms-card-header">
-            <div class="ahms-card-title"><i data-lucide="stethoscope"></i> Registered Physicians (${doctors.length})</div>
-            <input type="text" id="doc-search" class="form-control-ahms search-input" placeholder="Search doctor or specialization..." />
+            <div class="ahms-card-title"><i data-lucide="stethoscope"></i> Registered Consultants (${doctors.length})</div>
+            <input type="text" id="doc-search" class="form-control-ahms search-input" placeholder="Search doctor, specialty, qualification..." />
           </div>
           <div class="table-wrap">
             <table class="ahms-table">
               <thead>
                 <tr>
                   <th>Doctor</th>
-                  <th>Specialization & Qualification</th>
+                  <th>Specialization &amp; Qualification</th>
                   <th>Experience</th>
-                  <th>Schedule</th>
+                  <th>OPD Schedule</th>
                   <th>Fee</th>
                   <th>Availability</th>
                   <th>Status</th>
@@ -295,7 +306,7 @@ window.AHMS = window.AHMS || {};
 
       const renderRows = () => {
         const q = (container.querySelector('#doc-search')?.value || '').toLowerCase();
-        const list = AHMS.Data.getDoctors().filter((d) => `${d.name} ${d.specialization} ${d.qualification}`.toLowerCase().includes(q));
+        const list = AHMS.Data.getDoctors().filter((d) => `${d.name} ${d.specialization} ${d.qualification} ${d.department}`.toLowerCase().includes(q));
         const tbody = container.querySelector('#admin-doctors-tbody');
         tbody.innerHTML = list.map((d) => {
           const conCount = cons.filter((c) => c.doctorId === d.id).length;
@@ -356,7 +367,7 @@ window.AHMS = window.AHMS || {};
       if (!d) return;
       const cons = AHMS.Data.getConsultations().filter((c) => c.doctorId === d.id);
       AHMS.UI.openModal({
-        title: `Doctor Profile — ${d.name}`,
+        title: `Consultant Profile — ${d.name}`,
         icon: 'stethoscope',
         bodyHtml: `
           <div style="display:flex;gap:14px;align-items:center;margin-bottom:16px;padding:14px;background:var(--sage-50);border-radius:12px;">
@@ -389,7 +400,7 @@ window.AHMS = window.AHMS || {};
       const curDays = doc?.workingDays || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
       AHMS.UI.openModal({
-        title: doc ? `Edit Doctor — ${doc.name}` : 'Add New Ayurvedic Doctor',
+        title: doc ? `Edit Consultant — ${doc.name}` : 'Add New Specialist / Doctor',
         icon: 'stethoscope',
         size: 'modal-lg',
         bodyHtml: `
@@ -397,7 +408,7 @@ window.AHMS = window.AHMS || {};
             <div class="row g-3">
               <div class="col-md-6">
                 <label class="form-label-ahms">Doctor Full Name <span class="req">*</span></label>
-                <input type="text" id="df-name" class="form-control-ahms" value="${AHMS.UI.esc(doc?.name || '')}" placeholder="Dr. Name" required />
+                <input type="text" id="df-name" class="form-control-ahms" value="${AHMS.UI.esc(doc?.name || '')}" placeholder="Dr. Full Name" required />
               </div>
               <div class="col-md-6">
                 <label class="form-label-ahms">Department <span class="req">*</span></label>
@@ -407,11 +418,11 @@ window.AHMS = window.AHMS || {};
               </div>
               <div class="col-md-6">
                 <label class="form-label-ahms">Specialization <span class="req">*</span></label>
-                <input type="text" id="df-spec" class="form-control-ahms" value="${AHMS.UI.esc(doc?.specialization || '')}" placeholder="e.g. Kayachikitsa, Panchakarma" required />
+                <input type="text" id="df-spec" class="form-control-ahms" value="${AHMS.UI.esc(doc?.specialization || '')}" placeholder="e.g. Cardiology, Orthopedics, Internal Medicine" required />
               </div>
               <div class="col-md-6">
                 <label class="form-label-ahms">Qualification <span class="req">*</span></label>
-                <input type="text" id="df-qual" class="form-control-ahms" value="${AHMS.UI.esc(doc?.qualification || 'BAMS, MD (Ayurveda)')}" required />
+                <input type="text" id="df-qual" class="form-control-ahms" value="${AHMS.UI.esc(doc?.qualification || 'MBBS, MD')}" required />
               </div>
               <div class="col-md-4">
                 <label class="form-label-ahms">Experience (Years)</label>
@@ -419,7 +430,7 @@ window.AHMS = window.AHMS || {};
               </div>
               <div class="col-md-4">
                 <label class="form-label-ahms">Consultation Fee (₹) <span class="req">*</span></label>
-                <input type="number" id="df-fee" class="form-control-ahms" min="0" value="${doc?.consultationFee ?? 500}" required />
+                <input type="number" id="df-fee" class="form-control-ahms" min="0" value="${doc?.consultationFee ?? 600}" required />
               </div>
               <div class="col-md-4">
                 <label class="form-label-ahms">Availability</label>
@@ -434,7 +445,7 @@ window.AHMS = window.AHMS || {};
               </div>
               <div class="col-md-6">
                 <label class="form-label-ahms">Email Address</label>
-                <input type="email" id="df-email" class="form-control-ahms" value="${AHMS.UI.esc(doc?.email || '')}" placeholder="doctor@prakriticare.in" />
+                <input type="email" id="df-email" class="form-control-ahms" value="${AHMS.UI.esc(doc?.email || '')}" placeholder="doctor@apexcarehms.in" />
               </div>
               <div class="col-md-6">
                 <label class="form-label-ahms">Working Hours</label>
@@ -478,7 +489,7 @@ window.AHMS = window.AHMS || {};
           specialization: spec,
           qualification: document.getElementById('df-qual').value.trim(),
           experience: Number(document.getElementById('df-exp').value) || 0,
-          consultationFee: Number(document.getElementById('df-fee').value) || 500,
+          consultationFee: Number(document.getElementById('df-fee').value) || 600,
           availability: document.getElementById('df-avail').value,
           phone: document.getElementById('df-phone').value.trim(),
           email: document.getElementById('df-email').value.trim(),
@@ -493,18 +504,18 @@ window.AHMS = window.AHMS || {};
     },
 
     /* ======================================================================
-       C. EMPLOYEE MANAGEMENT
+       C. EMPLOYEE & NURSE MANAGEMENT
        ====================================================================== */
     renderEmployees(container) {
       const staff = AHMS.Data.getUsers().filter((u) => u.role !== 'patient');
       container.innerHTML = `
         <div class="page-header">
           <div>
-            <h1 class="page-title">Employee & Staff Management</h1>
-            <p class="page-subtitle">Add receptionists, lab technicians, pharmacists, and manage role-based permissions</p>
+            <h1 class="page-title">Hospital Staff, Nurses &amp; Access Control</h1>
+            <p class="page-subtitle">Add nurses, receptionists, lab/radiology technicians, pharmacists &amp; manage role-based permissions</p>
           </div>
           <div class="page-actions">
-            <button class="btn-ahms btn-primary-ahms" id="btn-add-emp"><i data-lucide="user-plus"></i> Add Employee</button>
+            <button class="btn-ahms btn-primary-ahms" id="btn-add-emp"><i data-lucide="user-plus"></i> Add Staff Account</button>
           </div>
         </div>
 
@@ -548,7 +559,7 @@ window.AHMS = window.AHMS || {};
       }));
       container.querySelectorAll('.btn-del-emp').forEach((b) => b.addEventListener('click', () => {
         AHMS.Data.deleteUser(b.dataset.id);
-        AHMS.UI.showToast('Account Updated', 'Employee account status updated.', 'info');
+        AHMS.UI.showToast('Account Updated', 'Staff account status updated.', 'info');
         this.renderEmployees(container);
       }));
       AHMS.UI.refreshIcons();
@@ -556,22 +567,24 @@ window.AHMS = window.AHMS || {};
 
     openEmployeeModal(emp = null, onSaved = null) {
       const rolePerms = {
-        receptionist: ['patients', 'appointments', 'queue', 'billing'],
-        lab: ['lab_queue', 'sample_tracking', 'lab_reports'],
+        receptionist: ['patients', 'emergency', 'appointments', 'queue', 'ipd_admissions', 'billing'],
+        nurse: ['triage_vitals', 'ward_beds', 'ipd_mar', 'ot_preop'],
+        lab: ['diagnostic_queue', 'sample_tracking', 'reports'],
         pharmacy: ['prescriptions', 'dispensing', 'inventory'],
-        doctor: ['queue', 'consultation', 'prescriptions', 'lab_requests'],
+        doctor: ['queue', 'consultation', 'prescriptions', 'diagnostics', 'ipd_rounds', 'ot_schedule'],
         admin: ['all']
       };
       const roleLabels = {
-        receptionist: 'Receptionist',
-        lab: 'Lab Technician',
+        receptionist: 'Receptionist / Front Desk',
+        nurse: 'Nurse (Triage & IPD)',
+        lab: 'Diagnostics Technician',
         pharmacy: 'Pharmacist',
-        doctor: 'Doctor',
+        doctor: 'Consultant Doctor',
         admin: 'Super Admin'
       };
 
       AHMS.UI.openModal({
-        title: emp ? `Edit Staff Account — ${emp.name}` : 'Add Hospital Employee',
+        title: emp ? `Edit Staff Account — ${emp.name}` : 'Add Hospital Staff Member',
         icon: 'user-plus',
         bodyHtml: `
           <div class="row g-3">
@@ -582,8 +595,9 @@ window.AHMS = window.AHMS || {};
             <div class="col-md-6">
               <label class="form-label-ahms">Role <span class="req">*</span></label>
               <select id="ef-role" class="form-select-ahms">
-                <option value="receptionist" ${emp?.role === 'receptionist' ? 'selected' : ''}>Receptionist</option>
-                <option value="lab" ${emp?.role === 'lab' ? 'selected' : ''}>Lab Technician</option>
+                <option value="receptionist" ${emp?.role === 'receptionist' ? 'selected' : ''}>Receptionist / Front Desk</option>
+                <option value="nurse" ${emp?.role === 'nurse' ? 'selected' : ''}>Nurse (Triage &amp; IPD)</option>
+                <option value="lab" ${emp?.role === 'lab' ? 'selected' : ''}>Diagnostics (Lab &amp; Radiology)</option>
                 <option value="pharmacy" ${emp?.role === 'pharmacy' ? 'selected' : ''}>Pharmacist</option>
                 <option value="doctor" ${emp?.role === 'doctor' ? 'selected' : ''}>Doctor</option>
                 <option value="admin" ${emp?.role === 'admin' ? 'selected' : ''}>Super Admin</option>
@@ -599,7 +613,7 @@ window.AHMS = window.AHMS || {};
             </div>
             <div class="col-md-6">
               <label class="form-label-ahms">Department</label>
-              <input type="text" id="ef-dept" class="form-control-ahms" value="${AHMS.UI.esc(emp?.department || 'Front Desk')}" />
+              <input type="text" id="ef-dept" class="form-control-ahms" value="${AHMS.UI.esc(emp?.department || 'Nursing & Ward Care')}" />
             </div>
             <div class="col-md-6">
               <label class="form-label-ahms">Phone</label>
@@ -652,7 +666,7 @@ window.AHMS = window.AHMS || {};
       container.innerHTML = `
         <div class="page-header">
           <div>
-            <h1 class="page-title">Hospital Configuration & Data Management</h1>
+            <h1 class="page-title">Hospital Configuration &amp; Data Management</h1>
             <p class="page-subtitle">Update hospital branding, GST details, default fees, and backup/reset demo data</p>
           </div>
         </div>
@@ -661,7 +675,7 @@ window.AHMS = window.AHMS || {};
           <div class="col-lg-8">
             <div class="ahms-card">
               <div class="ahms-card-header">
-                <div class="ahms-card-title"><i data-lucide="building-2"></i> Hospital Profile & Billing Details</div>
+                <div class="ahms-card-title"><i data-lucide="building-2"></i> Hospital Profile &amp; Billing Details</div>
               </div>
               <div class="ahms-card-body">
                 <form id="hospital-settings-form">
@@ -696,11 +710,11 @@ window.AHMS = window.AHMS || {};
                     </div>
                     <div class="col-md-4">
                       <label class="form-label-ahms">Registration Fee (₹)</label>
-                      <input type="number" id="hs-regfee" class="form-control-ahms" value="${s.registrationFee ?? 200}" />
+                      <input type="number" id="hs-regfee" class="form-control-ahms" value="${s.registrationFee ?? 250}" />
                     </div>
                     <div class="col-md-4">
                       <label class="form-label-ahms">Default Consultation Fee (₹)</label>
-                      <input type="number" id="hs-confee" class="form-control-ahms" value="${s.defaultConsultationFee ?? 500}" />
+                      <input type="number" id="hs-confee" class="form-control-ahms" value="${s.defaultConsultationFee ?? 600}" />
                     </div>
                     <div class="col-md-4">
                       <label class="form-label-ahms">Default GST Rate (%)</label>
@@ -718,7 +732,7 @@ window.AHMS = window.AHMS || {};
           <div class="col-lg-4">
             <div class="ahms-card">
               <div class="ahms-card-header">
-                <div class="ahms-card-title"><i data-lucide="database"></i> LocalStorage Backup & Reset</div>
+                <div class="ahms-card-title"><i data-lucide="database"></i> LocalStorage Backup &amp; Reset</div>
               </div>
               <div class="ahms-card-body" style="display:flex;flex-direction:column;gap:12px;">
                 <p style="font-size:13px;color:var(--text-secondary);margin:0;">
@@ -784,16 +798,16 @@ window.AHMS = window.AHMS || {};
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `prakriticare-ahms-backup-${new Date().toISOString().split('T')[0]}.json`;
+      a.download = `apexcare-hms-backup-${new Date().toISOString().split('T')[0]}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      AHMS.UI.showToast('Backup Exported', 'Complete AHMS JSON backup downloaded.', 'success');
+      AHMS.UI.showToast('Backup Exported', 'Complete HMS JSON backup downloaded.', 'success');
     },
 
     /* ======================================================================
-       F. MASTER DATA (Medicines, Lab Tests, Departments, Treatments, Categories)
+       F. MASTER DATA (Diagnostics, Formulary, Departments, Procedures, Beds)
        ====================================================================== */
     renderMasterData(container, activeTab = 'labtests') {
       const s = AHMS.Data.getSettings();
@@ -802,21 +816,23 @@ window.AHMS = window.AHMS || {};
       const depts = s.departments || [];
       const treatments = s.treatmentCategories || [];
       const medCats = s.medicineCategories || [];
+      const beds = AHMS.Data.getBeds();
 
       container.innerHTML = `
         <div class="page-header">
           <div>
-            <h1 class="page-title">Master Data & Clinical Catalogues</h1>
-            <p class="page-subtitle">Configure Ayurvedic medicines, laboratory tests, departments, treatments, and pricing</p>
+            <h1 class="page-title">Master Data &amp; Clinical Catalogues</h1>
+            <p class="page-subtitle">Configure diagnostic tests, imaging, hospital formulary, departments, OT/procedure rates &amp; ward beds</p>
           </div>
         </div>
 
         <div class="ahms-tabs" id="master-tabs">
-          <button class="ahms-tab-btn ${activeTab === 'labtests' ? 'active' : ''}" data-tab="labtests"><i data-lucide="flask-conical"></i> Lab Tests (${tests.length})</button>
-          <button class="ahms-tab-btn ${activeTab === 'medicines' ? 'active' : ''}" data-tab="medicines"><i data-lucide="pill"></i> Ayurvedic Medicines (${meds.length})</button>
+          <button class="ahms-tab-btn ${activeTab === 'labtests' ? 'active' : ''}" data-tab="labtests"><i data-lucide="flask-conical"></i> Diagnostics (${tests.length})</button>
+          <button class="ahms-tab-btn ${activeTab === 'medicines' ? 'active' : ''}" data-tab="medicines"><i data-lucide="pill"></i> Formulary (${meds.length})</button>
           <button class="ahms-tab-btn ${activeTab === 'departments' ? 'active' : ''}" data-tab="departments"><i data-lucide="building"></i> Departments (${depts.length})</button>
-          <button class="ahms-tab-btn ${activeTab === 'treatments' ? 'active' : ''}" data-tab="treatments"><i data-lucide="sparkles"></i> Treatments (${treatments.length})</button>
-          <button class="ahms-tab-btn ${activeTab === 'categories' ? 'active' : ''}" data-tab="categories"><i data-lucide="tags"></i> Medicine Categories (${medCats.length})</button>
+          <button class="ahms-tab-btn ${activeTab === 'treatments' ? 'active' : ''}" data-tab="treatments"><i data-lucide="heart-handshake"></i> Procedures &amp; OT (${treatments.length})</button>
+          <button class="ahms-tab-btn ${activeTab === 'beds' ? 'active' : ''}" data-tab="beds"><i data-lucide="bed-double"></i> Wards &amp; Beds (${beds.length})</button>
+          <button class="ahms-tab-btn ${activeTab === 'categories' ? 'active' : ''}" data-tab="categories"><i data-lucide="tags"></i> Med Categories (${medCats.length})</button>
         </div>
 
         <div id="master-tab-body"></div>
@@ -828,20 +844,20 @@ window.AHMS = window.AHMS || {};
         body.innerHTML = `
           <div class="ahms-card">
             <div class="ahms-card-header">
-              <div class="ahms-card-title"><i data-lucide="flask-conical"></i> Laboratory Test Catalogue</div>
-              <button class="btn-ahms btn-sm-ahms btn-primary-ahms" id="btn-add-labtest"><i data-lucide="plus"></i> Add Lab Test</button>
+              <div class="ahms-card-title"><i data-lucide="flask-conical"></i> Pathology, Radiology &amp; Cardiology Catalogue</div>
+              <button class="btn-ahms btn-sm-ahms btn-primary-ahms" id="btn-add-labtest"><i data-lucide="plus"></i> Add Diagnostic Study</button>
             </div>
             <div class="table-wrap">
               <table class="ahms-table">
-                <thead><tr><th>Code</th><th>Test Name</th><th>Category</th><th>Turnaround</th><th>Parameters</th><th>Price</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Code</th><th>Study Name</th><th>Modality</th><th>Category</th><th>Turnaround</th><th>Price</th><th>Actions</th></tr></thead>
                 <tbody>
                   ${tests.map((t) => `
                     <tr>
                       <td><code>${AHMS.UI.esc(t.code)}</code></td>
-                      <td><strong>${AHMS.UI.esc(t.name)}</strong></td>
+                      <td><strong>${AHMS.UI.esc(t.name)}</strong><br/><small>${(t.parameters || []).length} parameters</small></td>
+                      <td>${AHMS.UI.statusBadge(t.modality || 'Pathology')}</td>
                       <td>${AHMS.UI.esc(t.category)}</td>
                       <td>${AHMS.UI.esc(t.turnaround)}</td>
-                      <td><small>${(t.parameters || []).length} parameters</small></td>
                       <td><strong>${AHMS.UI.formatCurrency(t.price)}</strong></td>
                       <td><button class="btn-ahms btn-sm-ahms btn-danger-ahms btn-del-test" data-id="${t.id}"><i data-lucide="trash-2"></i></button></td>
                     </tr>
@@ -853,18 +869,26 @@ window.AHMS = window.AHMS || {};
         `;
         body.querySelector('#btn-add-labtest')?.addEventListener('click', () => {
           AHMS.UI.openModal({
-            title: 'Add Laboratory Test',
+            title: 'Add Diagnostic Test / Imaging Study',
             icon: 'flask-conical',
             bodyHtml: `
               <div class="row g-3">
-                <div class="col-md-4"><label class="form-label-ahms">Test Code *</label><input id="lt-code" class="form-control-ahms" placeholder="e.g. VITD" /></div>
-                <div class="col-md-8"><label class="form-label-ahms">Test Name *</label><input id="lt-name" class="form-control-ahms" placeholder="e.g. Vitamin D (25-OH)" /></div>
+                <div class="col-md-4"><label class="form-label-ahms">Test Code *</label><input id="lt-code" class="form-control-ahms" placeholder="e.g. MRI-SPINE" /></div>
+                <div class="col-md-8"><label class="form-label-ahms">Study Name *</label><input id="lt-name" class="form-control-ahms" placeholder="e.g. MRI Cervical Spine" /></div>
+                <div class="col-md-4">
+                  <label class="form-label-ahms">Modality</label>
+                  <select id="lt-mod" class="form-select-ahms">
+                    <option value="Pathology">Pathology</option>
+                    <option value="Radiology">Radiology</option>
+                    <option value="Cardiology">Cardiology</option>
+                  </select>
+                </div>
                 <div class="col-md-4"><label class="form-label-ahms">Category</label><input id="lt-cat" class="form-control-ahms" value="Biochemistry" /></div>
-                <div class="col-md-4"><label class="form-label-ahms">Turnaround Time</label><input id="lt-tat" class="form-control-ahms" value="6 hrs" /></div>
+                <div class="col-md-4"><label class="form-label-ahms">Turnaround Time</label><input id="lt-tat" class="form-control-ahms" value="4 hrs" /></div>
                 <div class="col-md-4"><label class="form-label-ahms">Price (₹) *</label><input type="number" id="lt-price" class="form-control-ahms" value="550" /></div>
               </div>
             `,
-            footerHtml: `<button class="btn-ahms btn-outline-ahms" onclick="AHMS.UI.closeModal()">Cancel</button><button class="btn-ahms btn-primary-ahms" id="lt-save">Save Test</button>`
+            footerHtml: `<button class="btn-ahms btn-outline-ahms" onclick="AHMS.UI.closeModal()">Cancel</button><button class="btn-ahms btn-primary-ahms" id="lt-save">Save Study</button>`
           });
           document.getElementById('lt-save')?.addEventListener('click', () => {
             const code = document.getElementById('lt-code').value.trim().toUpperCase();
@@ -874,14 +898,15 @@ window.AHMS = window.AHMS || {};
               id: 'TST-' + String(tests.length + 1).padStart(2, '0'),
               code,
               name,
+              modality: document.getElementById('lt-mod').value,
               category: document.getElementById('lt-cat').value.trim(),
               turnaround: document.getElementById('lt-tat').value.trim(),
-              price: Number(document.getElementById('lt-price').value) || 400,
-              parameters: [{ name: name + ' Value', unit: 'units', range: 'Normal' }]
+              price: Number(document.getElementById('lt-price').value) || 450,
+              parameters: [{ name: name + ' Finding', unit: 'units', range: 'Normal' }]
             }];
             AHMS.Data.updateSettings({ labTestCatalog: next });
             AHMS.UI.closeModal();
-            AHMS.UI.showToast('Lab Test Added', `${name} is now available for doctors.`, 'success');
+            AHMS.UI.showToast('Diagnostic Study Added', `${name} is now available for doctors.`, 'success');
             this.renderMasterData(container, 'labtests');
           });
         });
@@ -893,17 +918,17 @@ window.AHMS = window.AHMS || {};
         body.innerHTML = `
           <div class="ahms-card">
             <div class="ahms-card-header">
-              <div class="ahms-card-title"><i data-lucide="pill"></i> Ayurvedic Medicine Master Catalogue</div>
+              <div class="ahms-card-title"><i data-lucide="pill"></i> Central Hospital Medicine Formulary</div>
               <button class="btn-ahms btn-sm-ahms btn-primary-ahms" id="btn-master-add-med"><i data-lucide="plus"></i> Add Medicine</button>
             </div>
             <div class="table-wrap">
               <table class="ahms-table">
-                <thead><tr><th>ID</th><th>Medicine</th><th>Brand</th><th>Category</th><th>Purchase</th><th>Selling</th><th>Stock</th><th>Actions</th></tr></thead>
+                <thead><tr><th>ID</th><th>Medicine &amp; Generic Salt</th><th>Brand</th><th>Category</th><th>Purchase</th><th>Selling</th><th>Stock</th><th>Actions</th></tr></thead>
                 <tbody>
                   ${meds.map((m) => `
                     <tr>
                       <td><code>${m.id}</code></td>
-                      <td><strong>${AHMS.UI.esc(m.name)}</strong><br/><small style="color:var(--text-muted);">${AHMS.UI.esc(m.unit)}</small></td>
+                      <td><strong>${AHMS.UI.esc(m.name)}</strong><br/><small style="color:var(--text-muted);">${AHMS.UI.esc(m.genericName || m.unit)}</small></td>
                       <td>${AHMS.UI.esc(m.brand)}</td>
                       <td>${AHMS.UI.esc(m.category)}</td>
                       <td>${AHMS.UI.formatCurrency(m.purchasePrice)}</td>
@@ -933,7 +958,7 @@ window.AHMS = window.AHMS || {};
         body.innerHTML = `
           <div class="ahms-card">
             <div class="ahms-card-header">
-              <div class="ahms-card-title"><i data-lucide="building"></i> Clinical Departments</div>
+              <div class="ahms-card-title"><i data-lucide="building"></i> Multi-Specialty Clinical Departments</div>
               <button class="btn-ahms btn-sm-ahms btn-primary-ahms" id="btn-add-dept"><i data-lucide="plus"></i> Add Department</button>
             </div>
             <div class="table-wrap">
@@ -956,11 +981,11 @@ window.AHMS = window.AHMS || {};
         `;
         body.querySelector('#btn-add-dept')?.addEventListener('click', () => {
           AHMS.UI.openModal({
-            title: 'Add Department',
+            title: 'Add Specialty Department',
             icon: 'building',
             size: 'modal-sm',
             bodyHtml: `
-              <div class="mb-3"><label class="form-label-ahms">Department Name *</label><input id="dp-name" class="form-control-ahms" placeholder="e.g. Kaumarabhritya (Pediatrics)" /></div>
+              <div class="mb-3"><label class="form-label-ahms">Department Name *</label><input id="dp-name" class="form-control-ahms" placeholder="e.g. Nephrology & Dialysis" /></div>
               <div><label class="form-label-ahms">Department Head</label><input id="dp-head" class="form-control-ahms" placeholder="Dr. Name" /></div>
             `,
             footerHtml: `<button class="btn-ahms btn-outline-ahms" onclick="AHMS.UI.closeModal()">Cancel</button><button class="btn-ahms btn-primary-ahms" id="dp-save">Save</button>`
@@ -983,12 +1008,12 @@ window.AHMS = window.AHMS || {};
         body.innerHTML = `
           <div class="ahms-card">
             <div class="ahms-card-header">
-              <div class="ahms-card-title"><i data-lucide="sparkles"></i> Panchakarma & Ayurvedic Treatment Packages</div>
-              <button class="btn-ahms btn-sm-ahms btn-primary-ahms" id="btn-add-trt"><i data-lucide="plus"></i> Add Treatment</button>
+              <div class="ahms-card-title"><i data-lucide="heart-handshake"></i> Clinical Procedures &amp; OT Surgery Packages</div>
+              <button class="btn-ahms btn-sm-ahms btn-primary-ahms" id="btn-add-trt"><i data-lucide="plus"></i> Add Procedure</button>
             </div>
             <div class="table-wrap">
               <table class="ahms-table">
-                <thead><tr><th>ID</th><th>Treatment Name</th><th>Duration</th><th>Price</th><th>Action</th></tr></thead>
+                <thead><tr><th>ID</th><th>Procedure / Package Name</th><th>Duration</th><th>Price</th><th>Action</th></tr></thead>
                 <tbody>
                   ${treatments.map((t) => `
                     <tr>
@@ -1006,13 +1031,13 @@ window.AHMS = window.AHMS || {};
         `;
         body.querySelector('#btn-add-trt')?.addEventListener('click', () => {
           AHMS.UI.openModal({
-            title: 'Add Treatment Category',
-            icon: 'sparkles',
+            title: 'Add Procedure / Package',
+            icon: 'heart-handshake',
             size: 'modal-sm',
             bodyHtml: `
-              <div class="mb-2"><label class="form-label-ahms">Treatment Name *</label><input id="tr-name" class="form-control-ahms" placeholder="e.g. Janu Basti" /></div>
-              <div class="mb-2"><label class="form-label-ahms">Duration</label><input id="tr-dur" class="form-control-ahms" value="45 mins" /></div>
-              <div><label class="form-label-ahms">Price (₹) *</label><input type="number" id="tr-price" class="form-control-ahms" value="1400" /></div>
+              <div class="mb-2"><label class="form-label-ahms">Procedure Name *</label><input id="tr-name" class="form-control-ahms" placeholder="e.g. Appendectomy (Lap)" /></div>
+              <div class="mb-2"><label class="form-label-ahms">Duration</label><input id="tr-dur" class="form-control-ahms" value="60 mins" /></div>
+              <div><label class="form-label-ahms">Price (₹) *</label><input type="number" id="tr-price" class="form-control-ahms" value="18000" /></div>
             `,
             footerHtml: `<button class="btn-ahms btn-outline-ahms" onclick="AHMS.UI.closeModal()">Cancel</button><button class="btn-ahms btn-primary-ahms" id="tr-save">Save</button>`
           });
@@ -1030,11 +1055,46 @@ window.AHMS = window.AHMS || {};
           AHMS.Data.updateSettings({ treatmentCategories: treatments.filter((t) => t.id !== b.dataset.id) });
           this.renderMasterData(container, 'treatments');
         }));
+      } else if (activeTab === 'beds') {
+        body.innerHTML = `
+          <div class="ahms-card">
+            <div class="ahms-card-header">
+              <div class="ahms-card-title"><i data-lucide="bed-double"></i> Wards &amp; Bed Tariff Configuration</div>
+              <button class="btn-ahms btn-sm-ahms btn-primary-ahms" id="btn-m-add-bed"><i data-lucide="plus"></i> Add Bed</button>
+            </div>
+            <div class="table-wrap">
+              <table class="ahms-table">
+                <thead><tr><th>Bed #</th><th>Ward</th><th>Category</th><th>Daily Rate</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody>
+                  ${beds.map((b) => `
+                    <tr>
+                      <td><code>${AHMS.UI.esc(b.bedNumber)}</code></td>
+                      <td><strong>${AHMS.UI.esc(b.ward)}</strong></td>
+                      <td>${AHMS.UI.esc(b.wardType)}</td>
+                      <td><strong>${AHMS.UI.formatCurrency(b.dailyRate)}</strong></td>
+                      <td>${AHMS.UI.statusBadge(b.status)}</td>
+                      <td><button class="btn-ahms btn-sm-ahms btn-danger-ahms btn-m-del-bed" data-id="${b.id}" ${b.status === 'Occupied' ? 'disabled' : ''}><i data-lucide="trash-2"></i></button></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        body.querySelector('#btn-m-add-bed')?.addEventListener('click', () => AHMS.IPD.openAddBedModal(() => this.renderMasterData(container, 'beds')));
+        body.querySelectorAll('.btn-m-del-bed').forEach((b) => b.addEventListener('click', () => {
+          try {
+            AHMS.Data.deleteBed(b.dataset.id);
+            this.renderMasterData(container, 'beds');
+          } catch (err) {
+            AHMS.UI.showToast('Error', err.message, 'danger');
+          }
+        }));
       } else {
         body.innerHTML = `
           <div class="ahms-card">
             <div class="ahms-card-header">
-              <div class="ahms-card-title"><i data-lucide="tags"></i> Ayurvedic Medicine Categories</div>
+              <div class="ahms-card-title"><i data-lucide="tags"></i> Pharmacy Medicine Categories</div>
               <div style="display:flex;gap:8px;">
                 <input type="text" id="new-med-cat" class="form-control-ahms" placeholder="New category name..." style="width:220px;" />
                 <button class="btn-ahms btn-sm-ahms btn-primary-ahms" id="btn-add-med-cat"><i data-lucide="plus"></i> Add</button>
@@ -1042,7 +1102,7 @@ window.AHMS = window.AHMS || {};
             </div>
             <div class="ahms-card-body" style="display:flex;gap:8px;flex-wrap:wrap;">
               ${medCats.map((c, idx) => `
-                <span class="dosha-chip" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;">
+                <span class="clinical-chip" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;">
                   ${AHMS.UI.esc(c)}
                   <button class="btn-del-cat" data-idx="${idx}" style="border:none;background:none;cursor:pointer;color:var(--danger-text);font-weight:700;padding:0;">&times;</button>
                 </span>
@@ -1078,12 +1138,13 @@ window.AHMS = window.AHMS || {};
       const consultations = AHMS.Data.getConsultations();
       const invoices = AHMS.Data.getInvoices();
       const labOrders = AHMS.Data.getLabOrders();
+      const admissions = AHMS.Data.getAdmissions();
       const meds = AHMS.Data.getMedicinesWithStock();
 
       container.innerHTML = `
         <div class="page-header">
           <div>
-            <h1 class="page-title">Hospital Reports & Exports</h1>
+            <h1 class="page-title">Hospital Reports &amp; Exports</h1>
             <p class="page-subtitle">Generate department reports with instant CSV download and print-ready layouts</p>
           </div>
           <div class="page-actions">
@@ -1096,7 +1157,8 @@ window.AHMS = window.AHMS || {};
           <button class="ahms-tab-btn ${tab === 'revenue' ? 'active' : ''}" data-tab="revenue"><i data-lucide="indian-rupee"></i> Revenue Report</button>
           <button class="ahms-tab-btn ${tab === 'patients' ? 'active' : ''}" data-tab="patients"><i data-lucide="users"></i> Patient Report</button>
           <button class="ahms-tab-btn ${tab === 'doctors' ? 'active' : ''}" data-tab="doctors"><i data-lucide="stethoscope"></i> Doctor Performance</button>
-          <button class="ahms-tab-btn ${tab === 'lab' ? 'active' : ''}" data-tab="lab"><i data-lucide="flask-conical"></i> Lab Report</button>
+          <button class="ahms-tab-btn ${tab === 'ipd' ? 'active' : ''}" data-tab="ipd"><i data-lucide="bed-double"></i> IPD Admissions</button>
+          <button class="ahms-tab-btn ${tab === 'lab' ? 'active' : ''}" data-tab="lab"><i data-lucide="flask-conical"></i> Diagnostics Report</button>
           <button class="ahms-tab-btn ${tab === 'pharmacy' ? 'active' : ''}" data-tab="pharmacy"><i data-lucide="pill"></i> Pharmacy Report</button>
         </div>
 
@@ -1105,37 +1167,54 @@ window.AHMS = window.AHMS || {};
 
       let headers = [], rows = [], reportTitle = '';
       if (tab === 'revenue') {
-        reportTitle = 'Hospital Revenue Report';
-        headers = ['Invoice #', 'Date', 'Patient', 'Subtotal', 'Discount', 'Tax', 'Total', 'Paid', 'Balance', 'Status'];
+        reportTitle = 'Hospital Revenue & TPA Settlement Report';
+        headers = ['Invoice #', 'Date', 'Patient', 'Payer / TPA', 'Subtotal', 'Discount', 'Tax', 'Total', 'Paid', 'Balance', 'Status'];
         rows = invoices.map((i) => {
           const p = AHMS.Data.getPatientById(i.patientId);
-          return [i.id, i.date, p?.fullName || i.patientId, i.subtotal, i.discount, i.taxAmount, i.total, i.paidAmount, i.balanceAmount, i.status];
+          return [i.id, i.date, p?.fullName || i.patientId, i.insuranceProvider || 'Self-Pay', i.subtotal, i.discount, i.taxAmount, i.total, i.paidAmount, i.balanceAmount, i.status];
         });
       } else if (tab === 'patients') {
-        reportTitle = 'Patient Registration & Status Report';
-        headers = ['Patient ID', 'Full Name', 'Age/Gender', 'Mobile', 'Blood Group', 'Registration Date', 'Current Status'];
-        rows = patients.map((p) => [p.id, p.fullName, `${p.age} / ${p.gender}`, p.mobile, p.bloodGroup || '—', p.registrationDate, p.workflowStatus]);
+        reportTitle = 'Patient Registration & Care Status Report';
+        headers = ['Patient ID', 'Full Name', 'Care Type', 'Age/Gender', 'Mobile', 'Blood Group', 'Insurance', 'Current Status'];
+        rows = patients.map((p) => [p.id, p.fullName, p.patientType || 'OPD', `${p.age} / ${p.gender}`, p.mobile, p.bloodGroup || '—', p.insuranceProvider || 'Self-Pay', p.workflowStatus]);
       } else if (tab === 'doctors') {
-        reportTitle = 'Doctor Performance Report';
-        headers = ['Doctor ID', 'Doctor Name', 'Department', 'Fee (₹)', 'Consultations', 'Prescriptions', 'Est. Consultation Rev (₹)'];
+        reportTitle = 'Consultant Performance Report';
+        headers = ['Doctor ID', 'Doctor Name', 'Department', 'Fee (₹)', 'Consultations', 'Prescriptions', 'Est. OPD Rev (₹)'];
         rows = doctors.map((d) => {
           const cCount = consultations.filter((c) => c.doctorId === d.id).length;
           const rxCount = AHMS.Data.getPrescriptions().filter((r) => r.doctorId === d.id).length;
           return [d.id, d.name, d.department, d.consultationFee, cCount, rxCount, cCount * d.consultationFee];
         });
+      } else if (tab === 'ipd') {
+        reportTitle = 'IPD Admissions & Ward Utilization Report';
+        headers = ['Admission #', 'Patient', 'Ward & Bed', 'Attending Doctor', 'Admitted Date', 'Stay Days', 'Accrued Bed Charge (₹)', 'Status'];
+        rows = admissions.map((a) => {
+          const days = AHMS.Data.getAdmissionStayDays(a);
+          return [
+            a.id,
+            AHMS.Data.getPatientById(a.patientId)?.fullName || a.patientId,
+            `${a.ward} (${a.bedNumber})`,
+            AHMS.Data.getDoctorById(a.doctorId)?.name || a.doctorId,
+            a.admittedAt,
+            days,
+            days * a.dailyRate,
+            a.status
+          ];
+        });
       } else if (tab === 'lab') {
-        reportTitle = 'Diagnostic Laboratory Report';
-        headers = ['Order ID', 'Date', 'Patient', 'Doctor', 'Test Name', 'Priority', 'Price (₹)', 'Status'];
+        reportTitle = 'Pathology & Radiology Diagnostics Report';
+        headers = ['Order ID', 'Date', 'Patient', 'Doctor', 'Modality', 'Test / Study', 'Priority', 'Price (₹)', 'Status'];
         rows = labOrders.map((l) => [
           l.id, l.orderDate,
           AHMS.Data.getPatientById(l.patientId)?.fullName || l.patientId,
           AHMS.Data.getDoctorById(l.doctorId)?.name || l.doctorId,
+          l.modality || 'Pathology',
           l.testName, l.priority, l.price, l.status
         ]);
       } else {
-        reportTitle = 'Ayurvedic Pharmacy Stock & Valuation Report';
-        headers = ['Med ID', 'Medicine Name', 'Category', 'Batch', 'Stock Qty', 'Min Stock', 'Selling Price (₹)', 'Stock Value (₹)', 'Expiry'];
-        rows = meds.map((m) => [m.id, m.name, m.category, m.batchNumber, m.stockQty, m.minStock, m.sellingPrice, m.stockQty * m.sellingPrice, m.expiryDate]);
+        reportTitle = 'Central Pharmacy Stock & Valuation Report';
+        headers = ['Med ID', 'Medicine Name', 'Generic Salt', 'Category', 'Batch', 'Stock Qty', 'Min Stock', 'Selling Price (₹)', 'Stock Value (₹)', 'Expiry'];
+        rows = meds.map((m) => [m.id, m.name, m.genericName || '', m.category, m.batchNumber, m.stockQty, m.minStock, m.sellingPrice, m.stockQty * m.sellingPrice, m.expiryDate]);
       }
 
       const card = container.querySelector('#report-content-card');
@@ -1158,12 +1237,12 @@ window.AHMS = window.AHMS || {};
       container.querySelectorAll('#report-tabs .ahms-tab-btn').forEach((btn) => {
         btn.addEventListener('click', () => this.renderReports(container, btn.dataset.tab));
       });
-      container.querySelector('#rep-csv-btn')?.addEventListener('click', () => AHMS.UI.exportCSV(`ahms-${tab}-report.csv`, headers, rows));
+      container.querySelector('#rep-csv-btn')?.addEventListener('click', () => AHMS.UI.exportCSV(`hms-${tab}-report.csv`, headers, rows));
       container.querySelector('#rep-print-btn')?.addEventListener('click', () => {
         const s = AHMS.Data.getSettings();
         AHMS.UI.printHTML(`
           <div class="print-header">
-            <div><h2 style="margin:0;color:#1B4332;">${AHMS.UI.esc(s.hospitalName)}</h2><div>${AHMS.UI.esc(reportTitle)}</div></div>
+            <div><h2 style="margin:0;color:#0B4A6F;">${AHMS.UI.esc(s.hospitalName)}</h2><div>${AHMS.UI.esc(reportTitle)}</div></div>
             <div>Generated: ${new Date().toLocaleDateString('en-IN')}</div>
           </div>
           <table class="print-table">

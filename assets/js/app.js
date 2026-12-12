@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PrakritiCare AHMS — Application Shell, Router, Search & Initialization
+   ApexCare HMS — Application Shell, Router, Global Search & Initialization
    ========================================================================== */
 
 window.AHMS = window.AHMS || {};
@@ -8,43 +8,55 @@ window.AHMS = window.AHMS || {};
   'use strict';
 
   const ROUTE_TITLES = {
-    'admin-dashboard': ['Super Admin', 'Dashboard'],
+    'admin-dashboard': ['Super Admin', 'Executive Dashboard'],
     'admin-doctors': ['Super Admin', 'Doctor Management'],
-    'admin-employees': ['Super Admin', 'Employee Management'],
+    'admin-employees': ['Super Admin', 'Staff & Nurses'],
     'admin-patients': ['Super Admin', 'All Patients'],
-    'admin-billing': ['Super Admin', 'Billing & Finance'],
-    'admin-master': ['Super Admin', 'Master Data'],
+    'admin-ipd': ['Super Admin', 'Wards, Beds & IPD'],
+    'admin-ot': ['Super Admin', 'OT & Surgeries'],
+    'admin-billing': ['Super Admin', 'Billing & TPA Finance'],
+    'admin-master': ['Super Admin', 'Master Catalogues'],
     'admin-hospital': ['Super Admin', 'Hospital Settings'],
     'admin-reports': ['Super Admin', 'Reports & Analytics'],
     'admin-logs': ['Super Admin', 'Activity Logs'],
 
-    'rec-dashboard': ['Receptionist', 'Dashboard'],
-    'rec-patients': ['Receptionist', 'Patients'],
-    'rec-appointments': ['Receptionist', 'Appointments'],
+    'rec-dashboard': ['Receptionist', 'Front Desk Dashboard'],
+    'rec-patients': ['Receptionist', 'Patients Directory'],
+    'rec-emergency': ['Receptionist', 'Emergency / ER Intake'],
+    'rec-appointments': ['Receptionist', 'Appointments & Slots'],
     'rec-queue': ['Receptionist', 'Patient Queue'],
-    'rec-billing': ['Receptionist', 'Billing & Invoices'],
+    'rec-ipd': ['Receptionist', 'IPD Admissions & Beds'],
+    'rec-billing': ['Receptionist', 'Billing, TPA & Invoices'],
+
+    'nurse-dashboard': ['Nursing Station', 'Dashboard'],
+    'nurse-triage': ['Nursing Station', 'OPD & ER Vitals Triage'],
+    'nurse-ipd': ['Nursing Station', 'IPD Wards, Beds & MAR'],
+    'nurse-ot': ['Nursing Station', 'OT Pre-Op Checklists'],
 
     'doc-dashboard': ['Doctor', 'Dashboard'],
-    'doc-queue': ['Doctor', 'Patient Queue'],
+    'doc-queue': ['Doctor', 'OPD / ER Queue'],
     'doc-workspace': ['Doctor', 'Clinical Consultation'],
+    'doc-ipd': ['Doctor', 'IPD Rounds & Discharge'],
+    'doc-ot': ['Doctor', 'OT & Surgeries'],
     'doc-consultations': ['Doctor', 'Consultations'],
-    'doc-lab-reports': ['Doctor', 'Lab Reports'],
+    'doc-lab-reports': ['Doctor', 'Diagnostic Reports'],
     'doc-prescriptions': ['Doctor', 'Prescriptions'],
 
-    'lab-dashboard': ['Laboratory', 'Lab Dashboard'],
-    'lab-queue': ['Laboratory', 'Test Requests Queue'],
-    'lab-reports': ['Laboratory', 'Published Reports'],
+    'lab-dashboard': ['Diagnostics', 'Diagnostics Dashboard'],
+    'lab-queue': ['Diagnostics', 'Lab & Radiology Queue'],
+    'lab-reports': ['Diagnostics', 'Published Reports'],
 
     'ph-dashboard': ['Pharmacy', 'Pharmacy Dashboard'],
     'ph-prescriptions': ['Pharmacy', 'Prescription Queue'],
-    'ph-inventory': ['Pharmacy', 'Inventory Management'],
+    'ph-inventory': ['Pharmacy', 'Inventory & Batches'],
     'ph-movements': ['Pharmacy', 'Stock Movements'],
 
     'pat-dashboard': ['Patient Portal', 'My Overview'],
-    'pat-appointments': ['Patient Portal', 'Appointments'],
+    'pat-appointments': ['Patient Portal', 'Appointments & Booking'],
     'pat-consultations': ['Patient Portal', 'Consultations'],
     'pat-prescriptions': ['Patient Portal', 'Prescriptions & Meds'],
-    'pat-lab-reports': ['Patient Portal', 'Lab Tests & Reports'],
+    'pat-lab-reports': ['Patient Portal', 'Lab & Radiology Reports'],
+    'pat-ipd': ['Patient Portal', 'IPD & Discharge Summaries'],
     'pat-billing': ['Patient Portal', 'Invoices & Payments']
   };
 
@@ -55,7 +67,6 @@ window.AHMS = window.AHMS || {};
     init() {
       AHMS.Storage.init(false);
 
-      // Subscribe to live data changes to keep badges fresh
       AHMS.Data.subscribe(() => {
         if (AHMS.Auth.getCurrentUser()) {
           this.renderSidebar();
@@ -89,7 +100,7 @@ window.AHMS = window.AHMS || {};
 
       const settings = AHMS.Data.getSettings();
       const sideNameEl = document.getElementById('sidebar-hospital-name');
-      const fullHospName = settings.hospitalName || 'PrakritiCare';
+      const fullHospName = settings.hospitalName || 'ApexCare HMS';
       sideNameEl.textContent = fullHospName;
       sideNameEl.title = fullHospName;
 
@@ -104,7 +115,6 @@ window.AHMS = window.AHMS || {};
       const switcher = document.getElementById('demo-role-switcher');
       if (switcher) switcher.value = user.role;
 
-      // Global search hidden for Patient Portal (strict isolation)
       const searchBox = document.getElementById('global-search-container');
       if (searchBox) searchBox.classList.toggle('hidden', user.role === 'patient');
 
@@ -122,13 +132,20 @@ window.AHMS = window.AHMS || {};
 
     computeBadgeCounts() {
       const apts = AHMS.Data.getAppointments();
+      const patients = AHMS.Data.getPatients();
       const invoices = AHMS.Data.getInvoices();
       const labOrders = AHMS.Data.getLabOrders();
       const rxs = AHMS.Data.getPrescriptions();
       const meds = AHMS.Data.getMedicinesWithStock();
+      const admissions = AHMS.Data.getAdmissions();
+      const surgeries = AHMS.Data.getSurgeries();
 
       return {
-        recQueue: apts.filter((a) => ['Waiting for Consultation', 'Sent to Doctor'].includes(a.status)).length,
+        recQueue: apts.filter((a) => ['Waiting for Consultation', 'Registered', 'Triage / Vitals Recorded', 'Sent to Doctor'].includes(a.status)).length,
+        erActive: patients.filter((p) => p.patientType === 'Emergency' && p.workflowStatus !== 'Visit / Discharge Completed').length,
+        triageWaiting: apts.filter((a) => !['Completed', 'Cancelled'].includes(a.status)).length,
+        ipdActive: admissions.filter((a) => a.status === 'Admitted').length,
+        otScheduled: surgeries.filter((s) => !['Completed', 'Cancelled'].includes(s.status)).length,
         pendingBills: invoices.filter((i) => ['Pending', 'Partial'].includes(i.status)).length,
         docWaiting: apts.filter((a) => ['Sent to Doctor', 'Consultation in Progress'].includes(a.status)).length,
         docLabReady: AHMS.Data.getLabReports().filter((r) => !r.doctorFollowUpNote).length,
@@ -160,7 +177,7 @@ window.AHMS = window.AHMS || {};
           return `<div class="nav-section-title">${AHMS.UI.esc(it.section)}</div>`;
         }
         const badgeVal = it.badgeKey ? counts[it.badgeKey] : 0;
-        const isAlert = ['phLowStock', 'pendingBills', 'docWaiting'].includes(it.badgeKey);
+        const isAlert = ['phLowStock', 'pendingBills', 'docWaiting', 'erActive'].includes(it.badgeKey);
         const active = this.currentRoute === it.id ? 'active' : '';
         return `
           <button class="sidebar-nav-item ${active}" data-route="${it.id}">
@@ -192,21 +209,19 @@ window.AHMS = window.AHMS || {};
       const container = document.getElementById('main-content');
       if (!container) return;
 
-      // Update active nav highlight
       document.querySelectorAll('#sidebar-nav .sidebar-nav-item').forEach((el) => {
         el.classList.toggle('active', el.dataset.route === route);
       });
 
-      // Update Breadcrumbs
       const crumbs = ROUTE_TITLES[route] || [user.roleLabel, 'Workspace'];
       const bc = document.getElementById('breadcrumb-nav');
       if (bc) {
         bc.innerHTML = `<span>${AHMS.UI.esc(crumbs[0])}</span> <span>/</span> <span class="crumb-current">${AHMS.UI.esc(crumbs[1])}</span>`;
       }
 
-      // Dispatch to Department Module
       if (route.startsWith('admin-')) AHMS.Admin.renderRoute(route, container);
       else if (route.startsWith('rec-')) AHMS.Receptionist.renderRoute(route, container);
+      else if (route.startsWith('nurse-')) AHMS.Nurse.renderRoute(route, container);
       else if (route.startsWith('doc-')) AHMS.Doctor.renderRoute(route, container);
       else if (route.startsWith('lab-')) AHMS.Laboratory.renderRoute(route, container);
       else if (route.startsWith('ph-')) AHMS.Pharmacy.renderRoute(route, container);
@@ -254,11 +269,11 @@ window.AHMS = window.AHMS || {};
     confirmResetDemo() {
       AHMS.UI.confirmDialog(
         'Reset Demo Data',
-        'Restore all patients, appointments, lab reports, pharmacy stock, and invoices to clean factory demo data?',
+        'Restore all patients, IPD beds, OT schedules, diagnostics, pharmacy stock, and invoices to clean factory demo data?',
         () => {
           AHMS.Storage.resetDemoData();
           AHMS.Doctor.activeConsultationState = null;
-          AHMS.UI.showToast('Demo Data Reset', 'Fresh sample hospital data has been restored.', 'success');
+          AHMS.UI.showToast('Demo Data Reset', 'Fresh sample multi-specialty hospital data has been restored.', 'success');
           const user = AHMS.Auth.getCurrentUser();
           if (user) {
             this.launchWorkspace(user, false);
@@ -277,7 +292,6 @@ window.AHMS = window.AHMS || {};
     },
 
     bindShellEvents() {
-      // Demo Role Switcher
       document.getElementById('demo-role-switcher')?.addEventListener('change', (e) => {
         AHMS.GuidedTour.stop();
         const user = AHMS.Auth.switchRoleDemo(e.target.value);
@@ -287,35 +301,29 @@ window.AHMS = window.AHMS || {};
         }
       });
 
-      // Tour triggers
       ['btn-start-tour-banner', 'btn-restart-tour', 'btn-sidebar-tour'].forEach((id) => {
         document.getElementById(id)?.addEventListener('click', () => {
           AHMS.GuidedTour.start(AHMS.Auth.getCurrentUser()?.role);
         });
       });
 
-      // Demo Reset button
       document.getElementById('btn-reset-demo-banner')?.addEventListener('click', () => this.confirmResetDemo());
 
-      // Sidebar logout
       document.getElementById('btn-sidebar-logout')?.addEventListener('click', () => {
         AHMS.Auth.logout();
         this.showLogin();
       });
 
-      // Desktop sidebar collapse
       document.getElementById('btn-collapse-sidebar')?.addEventListener('click', () => {
         document.getElementById('sidebar')?.classList.toggle('collapsed');
       });
 
-      // Mobile sidebar drawer
       document.getElementById('btn-mobile-menu')?.addEventListener('click', () => {
         document.getElementById('sidebar')?.classList.add('mobile-open');
         document.getElementById('sidebar-backdrop')?.classList.add('active');
       });
       document.getElementById('sidebar-backdrop')?.addEventListener('click', () => this.closeMobileSidebar());
 
-      // Notifications popover
       const notifBtn = document.getElementById('btn-notifications');
       const notifPanel = document.getElementById('notification-dropdown');
       const profBtn = document.getElementById('btn-user-profile');
@@ -341,7 +349,6 @@ window.AHMS = window.AHMS || {};
         if (!e.target.closest('#global-search-container')) document.getElementById('global-search-results')?.classList.add('hidden');
       });
 
-      // Global Search
       const searchInp = document.getElementById('global-search-input');
       const searchDrop = document.getElementById('global-search-results');
       searchInp?.addEventListener('input', () => {
@@ -361,6 +368,17 @@ window.AHMS = window.AHMS || {};
             results.push({ type: 'Doctor', title: d.name, sub: d.specialization, badge: d.availability, action: () => AHMS.Admin.openDoctorProfile(d.id) });
           }
         });
+        AHMS.Data.getBeds().forEach((b) => {
+          if (`${b.bedNumber} ${b.ward}`.toLowerCase().includes(q)) {
+            results.push({
+              type: 'Bed',
+              title: `${b.bedNumber} (${b.ward})`,
+              sub: `₹${b.dailyRate}/day`,
+              badge: b.status,
+              action: () => b.currentAdmissionId ? AHMS.IPD.openAdmissionChartModal(b.currentAdmissionId) : AHMS.IPD.openAdmitModal(null, b.id)
+            });
+          }
+        });
         AHMS.Data.getInvoices().forEach((inv) => {
           if (`${inv.id} ${inv.patientId}`.toLowerCase().includes(q)) {
             results.push({ type: 'Invoice', title: inv.id, sub: `Patient: ${inv.patientId} · ${AHMS.UI.formatCurrency(inv.total)}`, badge: inv.status, action: () => AHMS.Billing.openInvoiceDetailModal(inv.id) });
@@ -370,7 +388,7 @@ window.AHMS = window.AHMS || {};
         if (!results.length) {
           searchDrop.innerHTML = `<div style="padding:14px;text-align:center;color:var(--text-muted);font-size:12.5px;">No matching records found.</div>`;
         } else {
-          searchDrop.innerHTML = results.slice(0, 8).map((r, idx) => `
+          searchDrop.innerHTML = results.slice(0, 9).map((r, idx) => `
             <div class="search-result-item" data-idx="${idx}">
               <div>
                 <div style="font-weight:600;font-size:13px;">${AHMS.UI.esc(r.title)} <small style="color:var(--forest-600);">[${r.type}]</small></div>

@@ -1,11 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
-  <rect width="64" height="64" rx="16" fill="#1B4332"/>
-  <circle cx="32" cy="32" r="22" stroke="#D8E2DC" stroke-width="1.5" stroke-opacity="0.35"/>
-  <!-- Ayurvedic Lotus & Leaf Emblem -->
-  <path d="M32 13C26.5 21 25 28.5 32 37C39 28.5 37.5 21 32 13Z" fill="#95D5B2"/>
-  <path d="M32 37C23.5 35.5 18.5 29.5 17 22C23.5 22.5 28.5 26.5 32 37Z" fill="#52B788"/>
-  <path d="M32 37C40.5 35.5 45.5 29.5 47 22C40.5 22.5 35.5 26.5 32 37Z" fill="#52B788"/>
-  <!-- Medical Cross / Balance Base -->
-  <path d="M22 42H42C41 47.5 37 51 32 51C27 51 23 47.5 22 42Z" fill="#E9DFCE"/>
-  <path d="M32 23V31M28 27H36" stroke="#1B4332" stroke-width="2.2" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="hmsGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B3B5B"/>
+      <stop offset="100%" stop-color="#0E7490"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#hmsGrad)"/>
+  <rect x="4" y="4" width="56" height="56" rx="13" stroke="#E0F2FE" stroke-opacity="0.22" stroke-width="1.5"/>
+  <!-- Medical Cross -->
+  <path d="M27 14H37V27H50V37H37V50H27V37H14V27H27V14Z" fill="#FFFFFF" fill-opacity="0.94"/>
+  <!-- ECG Pulse Overlay -->
+  <path d="M12 32H22L26 23L31 41L36 27L40 32H52" stroke="#0891B2" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

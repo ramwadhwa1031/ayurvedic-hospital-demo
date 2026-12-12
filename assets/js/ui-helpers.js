@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PrakritiCare AHMS — Shared UI Helpers, Modals, Badges, CSV & Print Views
+   ApexCare HMS — Shared UI Helpers, Modals, Badges, CSV & Print Templates
    ========================================================================== */
 
 window.AHMS = window.AHMS || {};
@@ -70,30 +70,49 @@ window.AHMS = window.AHMS || {};
   }
 
   /* ------------------------------------------------------------------------
-     Status Badges
+     Status, Priority & Triage Badges
      ------------------------------------------------------------------------ */
   function statusBadge(status) {
     const s = String(status || '');
     const map = {
       'Registered': 'badge-neutral',
+      'Triage / Vitals Recorded': 'badge-info',
       'Waiting for Consultation': 'badge-beige',
       'Sent to Doctor': 'badge-warning',
       'Consultation in Progress': 'badge-info',
-      'Lab Test Recommended': 'badge-purple',
-      'Waiting for Lab': 'badge-purple',
-      'Lab Report Uploaded': 'badge-sage',
+      'Diagnostics Recommended': 'badge-purple',
+      'Waiting for Diagnostics': 'badge-purple',
+      'Diagnostic Report Uploaded': 'badge-sage',
       'Waiting for Pharmacy': 'badge-warning',
       'Medicine Dispensed': 'badge-sage',
+      'Admitted (IPD)': 'badge-info',
       'Billing Pending': 'badge-warning',
       'Payment Completed': 'badge-success',
-      'Visit Completed': 'badge-success',
+      'Visit / Discharge Completed': 'badge-success',
 
-      // Lab statuses
+      // Diagnostics statuses
       'Test Requested': 'badge-warning',
-      'Sample Collection Pending': 'badge-beige',
-      'Sample Collected': 'badge-info',
+      'Sample / Scan Pending': 'badge-beige',
+      'Sample Collected / Scan Done': 'badge-info',
       'Processing': 'badge-purple',
       'Report Ready': 'badge-success',
+
+      // Modality & IPD/OT/MAR
+      'Pathology': 'badge-purple',
+      'Radiology': 'badge-info',
+      'Cardiology': 'badge-danger',
+      'Admitted': 'badge-info',
+      'Discharged': 'badge-success',
+      'Available': 'badge-success',
+      'Occupied': 'badge-info',
+      'Cleaning': 'badge-warning',
+      'Maintenance': 'badge-neutral',
+      'Scheduled': 'badge-beige',
+      'Pre-Op Ready': 'badge-info',
+      'In Surgery': 'badge-danger',
+      'Recovery / PACU': 'badge-purple',
+      'Given': 'badge-success',
+      'Held': 'badge-danger',
 
       // Prescription / Billing / Generic
       'Pending': 'badge-warning',
@@ -107,7 +126,6 @@ window.AHMS = window.AHMS || {};
       'Cancelled': 'badge-danger',
       'Active': 'badge-success',
       'Inactive': 'badge-danger',
-      'Available': 'badge-success',
       'On Leave': 'badge-warning',
       'High': 'badge-danger',
       'Low': 'badge-warning',
@@ -126,8 +144,52 @@ window.AHMS = window.AHMS || {};
     return `<span class="status-badge ${cls}">${esc(p)}</span>`;
   }
 
+  function triageBadge(level) {
+    const l = String(level || 'Green');
+    const cls = l === 'Red' ? 'triage-badge-red' : l === 'Yellow' ? 'triage-badge-yellow' : 'triage-badge-green';
+    const label = l === 'Red' ? 'ER Red (Immediate)' : l === 'Yellow' ? 'Yellow (Urgent)' : 'Green (Standard)';
+    return `<span class="status-badge ${cls}">${esc(label)}</span>`;
+  }
+
+  function renderVitalPills(v) {
+    if (!v) return '<small style="color:var(--text-muted);">No vitals recorded yet</small>';
+    const pills = [];
+    if (v.bp) {
+      const sys = parseInt(String(v.bp).split('/')[0], 10);
+      const ab = !isNaN(sys) && (sys >= 140 || sys < 90);
+      pills.push(`<span class="vital-pill ${ab ? 'abnormal' : ''}">BP: ${esc(v.bp)}</span>`);
+    }
+    if (v.pulse) {
+      const p = Number(v.pulse);
+      const ab = !isNaN(p) && (p > 100 || p < 55);
+      pills.push(`<span class="vital-pill ${ab ? 'abnormal' : ''}">HR: ${esc(v.pulse)} bpm</span>`);
+    }
+    if (v.spo2) {
+      const sp = Number(v.spo2);
+      const ab = !isNaN(sp) && sp < 95;
+      pills.push(`<span class="vital-pill ${ab ? 'abnormal' : ''}">SpO₂: ${esc(v.spo2)}%</span>`);
+    }
+    if (v.temp) {
+      const t = Number(v.temp);
+      const ab = !isNaN(t) && t >= 100.4;
+      pills.push(`<span class="vital-pill ${ab ? 'abnormal' : ''}">Temp: ${esc(v.temp)}°F</span>`);
+    }
+    if (v.rr) {
+      pills.push(`<span class="vital-pill">RR: ${esc(v.rr)}/m</span>`);
+    }
+    if (v.bmi) {
+      pills.push(`<span class="vital-pill">BMI: ${esc(v.bmi)}</span>`);
+    }
+    if (v.glucose) {
+      const g = Number(v.glucose);
+      const ab = !isNaN(g) && g >= 180;
+      pills.push(`<span class="vital-pill ${ab ? 'abnormal' : ''}">GRBS: ${esc(v.glucose)} mg/dL</span>`);
+    }
+    return pills.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;">${pills.join('')}</div>` : '<small style="color:var(--text-muted);">No vitals recorded</small>';
+  }
+
   /* ------------------------------------------------------------------------
-     12-Step Workflow Stepper
+     Hospital Workflow Stepper
      ------------------------------------------------------------------------ */
   function renderWorkflowStepper(currentStatus) {
     const steps = AHMS.Data.WORKFLOW_STATUSES;
@@ -241,7 +303,7 @@ window.AHMS = window.AHMS || {};
   }
 
   /* ------------------------------------------------------------------------
-     Print Engine (Prescription, Lab Report, Receipt, Invoice, Reports)
+     Print Engine (Prescription, Diagnostic Report, Receipt, Invoice, Discharge)
      ------------------------------------------------------------------------ */
   function printHTML(html) {
     const sheet = document.getElementById('print-sheet');
@@ -255,13 +317,13 @@ window.AHMS = window.AHMS || {};
     return `
       <div class="print-header">
         <div>
-          <h2 style="margin:0;color:#1B4332;font-size:20px;">${esc(s.hospitalName)}</h2>
-          <div style="font-size:12px;color:#4D5E56;">${esc(s.tagline || '')}</div>
-          <div style="font-size:11.5px;color:#4D5E56;margin-top:4px;">${esc(s.address)}</div>
-          <div style="font-size:11.5px;color:#4D5E56;">Ph: ${esc(s.phone)} | Email: ${esc(s.email)} | GSTIN: ${esc(s.gstNumber)}</div>
+          <h2 style="margin:0;color:#0B4A6F;font-size:20px;">${esc(s.hospitalName)}</h2>
+          <div style="font-size:12px;color:#475569;">${esc(s.tagline || '')}</div>
+          <div style="font-size:11.5px;color:#475569;margin-top:4px;">${esc(s.address)}</div>
+          <div style="font-size:11.5px;color:#475569;">Ph: ${esc(s.phone)} | Email: ${esc(s.email)} | GSTIN: ${esc(s.gstNumber)}</div>
         </div>
         <div style="text-align:right;">
-          <div style="font-size:16px;font-weight:800;color:#1B4332;">${esc(docTitle)}</div>
+          <div style="font-size:16px;font-weight:800;color:#0B4A6F;">${esc(docTitle)}</div>
           <div style="font-size:12px;margin-top:4px;"><strong>Ref #:</strong> ${esc(docNumber)}</div>
           <div style="font-size:12px;"><strong>Date:</strong> ${esc(formatDate(dateStr))}</div>
         </div>
@@ -277,18 +339,20 @@ window.AHMS = window.AHMS || {};
     const con = AHMS.Data.getConsultations().find((c) => c.id === rx.consultationId);
 
     const html = `
-      ${hospitalPrintHeader('AYURVEDIC PRESCRIPTION', rx.id, rx.date)}
-      <div style="display:flex;justify-content:space-between;background:#F6F8F7;padding:10px 14px;border-radius:8px;margin-bottom:14px;">
+      ${hospitalPrintHeader('CLINICAL PRESCRIPTION (Rx)', rx.id, rx.date)}
+      <div style="display:flex;justify-content:space-between;background:#F8FAFC;padding:10px 14px;border-radius:8px;margin-bottom:14px;border:1px solid #E2E8F0;">
         <div>
           <strong>Patient:</strong> ${esc(patient?.fullName)} (${esc(rx.patientId)})<br/>
-          <strong>Age / Gender:</strong> ${esc(patient?.age)} yrs / ${esc(patient?.gender)} | <strong>Mobile:</strong> ${esc(patient?.mobile)}
+          <strong>Age / Gender:</strong> ${esc(patient?.age)} yrs / ${esc(patient?.gender)} | <strong>Mobile:</strong> ${esc(patient?.mobile)}<br/>
+          <strong>Allergies:</strong> ${esc(patient?.allergies || 'None known')}
         </div>
         <div style="text-align:right;">
-          <strong>Physician:</strong> ${esc(doctor?.name)}<br/>
-          <strong>Qualification:</strong> ${esc(doctor?.qualification || 'BAMS, MD')}
+          <strong>Consultant:</strong> ${esc(doctor?.name)}<br/>
+          <strong>Qualification:</strong> ${esc(doctor?.qualification || 'MBBS, MD')}<br/>
+          <strong>Department:</strong> ${esc(doctor?.department || '')}
         </div>
       </div>
-      ${con ? `<div style="margin-bottom:12px;"><strong>Diagnosis:</strong> ${esc(con.diagnosis)} &nbsp;|&nbsp; <strong>Prakriti:</strong> ${esc(con.prakriti)}</div>` : ''}
+      ${con ? `<div style="margin-bottom:12px;"><strong>Diagnosis:</strong> ${esc(con.diagnosis)} ${con.icdCode ? `(ICD-10: ${esc(con.icdCode)})` : ''} &nbsp;|&nbsp; <strong>BP / Pulse:</strong> ${esc(con.vitals?.bp || '—')} / ${esc(con.vitals?.pulse || '—')} bpm</div>` : ''}
       <table class="print-table">
         <thead>
           <tr><th>#</th><th>Medicine</th><th>Category</th><th>Dosage</th><th>Frequency</th><th>Timing</th><th>Duration</th><th>Qty</th><th>Instructions</th></tr>
@@ -309,12 +373,12 @@ window.AHMS = window.AHMS || {};
           `).join('')}
         </tbody>
       </table>
-      ${con?.dietaryRecs ? `<div style="margin-top:12px;"><strong>Pathya (Dietary Advice):</strong> ${esc(con.dietaryRecs)}</div>` : ''}
-      ${con?.lifestyleRecs ? `<div style="margin-top:6px;"><strong>Vihara (Lifestyle Advice):</strong> ${esc(con.lifestyleRecs)}</div>` : ''}
+      ${con?.dietaryRecs ? `<div style="margin-top:12px;"><strong>Dietary Advice:</strong> ${esc(con.dietaryRecs)}</div>` : ''}
+      ${con?.lifestyleRecs ? `<div style="margin-top:6px;"><strong>Lifestyle &amp; Activity Advice:</strong> ${esc(con.lifestyleRecs)}</div>` : ''}
       ${con?.followUpDate ? `<div style="margin-top:6px;"><strong>Follow-up Date:</strong> ${esc(formatDate(con.followUpDate))}</div>` : ''}
       <div style="margin-top:40px;text-align:right;">
         <div style="display:inline-block;border-top:1px solid #333;padding-top:6px;min-width:200px;text-align:center;">
-          <strong>${esc(doctor?.name || 'Authorized Physician')}</strong><br/>Signature
+          <strong>${esc(doctor?.name || 'Authorized Physician')}</strong><br/>Consultant Signature &amp; Reg. No.
         </div>
       </div>
     `;
@@ -328,21 +392,21 @@ window.AHMS = window.AHMS || {};
     const doctor = AHMS.Data.getDoctorById(rep.doctorId);
 
     const html = `
-      ${hospitalPrintHeader('DIAGNOSTIC LABORATORY REPORT', rep.id, rep.reportDate)}
-      <div style="display:flex;justify-content:space-between;background:#F6F8F7;padding:10px 14px;border-radius:8px;margin-bottom:14px;">
+      ${hospitalPrintHeader(`DIAGNOSTIC REPORT (${(rep.modality || 'PATHOLOGY').toUpperCase()})`, rep.id, rep.reportDate)}
+      <div style="display:flex;justify-content:space-between;background:#F8FAFC;padding:10px 14px;border-radius:8px;margin-bottom:14px;border:1px solid #E2E8F0;">
         <div>
           <strong>Patient:</strong> ${esc(patient?.fullName)} (${esc(rep.patientId)})<br/>
-          <strong>Age / Gender:</strong> ${esc(patient?.age)} yrs / ${esc(patient?.gender)}
+          <strong>Age / Gender:</strong> ${esc(patient?.age)} yrs / ${esc(patient?.gender)} | <strong>Blood Group:</strong> ${esc(patient?.bloodGroup || 'N/A')}
         </div>
         <div style="text-align:right;">
           <strong>Referred By:</strong> ${esc(doctor?.name || '—')}<br/>
-          <strong>Lab Order ID:</strong> ${esc(rep.labOrderId)} | <strong>Version:</strong> v${rep.version || 1}
+          <strong>Order ID:</strong> ${esc(rep.labOrderId)} | <strong>Version:</strong> v${rep.version || 1}
         </div>
       </div>
-      <h3 style="margin:8px 0;color:#1B4332;">${esc(rep.testName)}</h3>
+      <h3 style="margin:8px 0;color:#0B4A6F;">${esc(rep.testName)}</h3>
       ${(rep.parameters && rep.parameters.length) ? `
         <table class="print-table">
-          <thead><tr><th>Test Parameter</th><th>Result</th><th>Unit</th><th>Reference Range</th><th>Flag</th></tr></thead>
+          <thead><tr><th>Parameter / Study Component</th><th>Finding / Result</th><th>Unit</th><th>Reference Range / Normal</th><th>Flag</th></tr></thead>
           <tbody>
             ${rep.parameters.map((p) => `
               <tr>
@@ -355,13 +419,13 @@ window.AHMS = window.AHMS || {};
             `).join('')}
           </tbody>
         </table>
-      ` : '<p>See attached laboratory document.</p>'}
-      ${rep.observations ? `<div style="margin-top:10px;"><strong>Clinical Observations:</strong> ${esc(rep.observations)}</div>` : ''}
-      ${rep.technicianNotes ? `<div style="margin-top:6px;"><strong>Technician Notes:</strong> ${esc(rep.technicianNotes)}</div>` : ''}
-      ${rep.doctorFollowUpNote ? `<div style="margin-top:10px;padding:8px;background:#F3F9F5;border:1px solid #B7E4C7;"><strong>Physician Review Note:</strong> ${esc(rep.doctorFollowUpNote)}</div>` : ''}
+      ` : '<p>See attached diagnostic document / scan.</p>'}
+      ${rep.observations ? `<div style="margin-top:10px;"><strong>Findings / Impression:</strong> ${esc(rep.observations)}</div>` : ''}
+      ${rep.technicianNotes ? `<div style="margin-top:6px;"><strong>Technical Notes:</strong> ${esc(rep.technicianNotes)}</div>` : ''}
+      ${rep.doctorFollowUpNote ? `<div style="margin-top:10px;padding:8px;background:#F0F9FF;border:1px solid #BAE6FD;"><strong>Consultant Clinical Correlation:</strong> ${esc(rep.doctorFollowUpNote)}</div>` : ''}
       <div style="margin-top:36px;display:flex;justify-content:space-between;">
         <div>Verified By: <strong>${esc(rep.uploadedBy)}</strong></div>
-        <div>Authorized Pathologist / Lab In-Charge</div>
+        <div>Authorized Pathologist / Radiologist</div>
       </div>
     `;
     printHTML(html);
@@ -382,7 +446,7 @@ window.AHMS = window.AHMS || {};
         <strong>Dispensed By:</strong> ${esc(rx.dispensedBy || 'Pharmacy Staff')}
       </div>
       <table class="print-table">
-        <thead><tr><th>Medicine</th><th>Dosage & Timing</th><th>Qty</th><th>Unit Price</th><th>Amount</th></tr></thead>
+        <thead><tr><th>Medicine</th><th>Dosage &amp; Timing</th><th>Qty</th><th>Unit Price</th><th>Amount</th></tr></thead>
         <tbody>
           ${(rx.items || []).filter((i) => i.available !== false).map((it) => `
             <tr>
@@ -398,7 +462,7 @@ window.AHMS = window.AHMS || {};
           <tr><th colspan="4" style="text-align:right;">Total Medicine Value</th><th>${formatCurrency(total)}</th></tr>
         </tfoot>
       </table>
-      ${rx.dispensingNotes ? `<div style="margin-top:10px;"><strong>Pharmacist Notes:</strong> ${esc(rx.dispensingNotes)}</div>` : ''}
+      ${rx.dispensingNotes ? `<div style="margin-top:10px;"><strong>Pharmacist Counseling Notes:</strong> ${esc(rx.dispensingNotes)}</div>` : ''}
     `;
     printHTML(html);
   }
@@ -408,13 +472,15 @@ window.AHMS = window.AHMS || {};
     if (!inv) return;
     const patient = AHMS.Data.getPatientById(inv.patientId);
     const pays = AHMS.Data.getPayments().filter((p) => p.invoiceId === inv.id);
+    const s = AHMS.Data.getSettings();
 
     const html = `
       ${hospitalPrintHeader('TAX INVOICE / BILL OF SUPPLY', inv.id, inv.date)}
-      <div style="display:flex;justify-content:space-between;background:#F6F8F7;padding:10px 14px;border-radius:8px;margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;background:#F8FAFC;padding:10px 14px;border-radius:8px;margin-bottom:14px;border:1px solid #E2E8F0;">
         <div>
           <strong>Billed To:</strong> ${esc(patient?.fullName)} (${esc(inv.patientId)})<br/>
-          <strong>Mobile:</strong> ${esc(patient?.mobile)} | <strong>Address:</strong> ${esc(patient?.address || '')}
+          <strong>Mobile:</strong> ${esc(patient?.mobile)} | <strong>Address:</strong> ${esc(patient?.address || '')}<br/>
+          <strong>Payer / Insurance:</strong> ${esc(inv.insuranceProvider || inv.payerType || 'Self-Pay')} ${inv.insurancePolicyNo ? `(Policy: ${esc(inv.insurancePolicyNo)})` : ''}
         </div>
         <div style="text-align:right;">
           <strong>Status:</strong> ${esc(inv.status)}<br/>
@@ -422,7 +488,7 @@ window.AHMS = window.AHMS || {};
         </div>
       </div>
       <table class="print-table">
-        <thead><tr><th>#</th><th>Category</th><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
+        <thead><tr><th>#</th><th>Department / Category</th><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
         <tbody>
           ${(inv.items || []).map((it, idx) => `
             <tr>
@@ -436,18 +502,19 @@ window.AHMS = window.AHMS || {};
           `).join('')}
         </tbody>
       </table>
-      <div style="margin-left:auto;max-width:320px;margin-top:10px;">
+      <div style="margin-left:auto;max-width:340px;margin-top:10px;">
         <table class="print-table">
           <tr><td>Subtotal</td><td style="text-align:right;">${formatCurrency(inv.subtotal)}</td></tr>
           <tr><td>Discount</td><td style="text-align:right;">- ${formatCurrency(inv.discount)}</td></tr>
           <tr><td>GST (${inv.taxRate || 0}%)</td><td style="text-align:right;">${formatCurrency(inv.taxAmount)}</td></tr>
           <tr><th>Grand Total</th><th style="text-align:right;">${formatCurrency(inv.total)}</th></tr>
-          <tr><td>Amount Paid</td><td style="text-align:right;">${formatCurrency(inv.paidAmount)}</td></tr>
-          <tr><th>Balance Due</th><th style="text-align:right;">${formatCurrency(inv.balanceAmount)}</th></tr>
+          ${inv.insuranceCoveredAmount > 0 ? `<tr><td>TPA / Insurance Approved</td><td style="text-align:right;">${formatCurrency(inv.insuranceCoveredAmount)}</td></tr>` : ''}
+          <tr><td>Total Paid / Settled</td><td style="text-align:right;">${formatCurrency(inv.paidAmount)}</td></tr>
+          <tr><th>Patient Balance Due</th><th style="text-align:right;">${formatCurrency(inv.balanceAmount)}</th></tr>
         </table>
       </div>
       ${pays.length ? `
-        <h4 style="margin-top:16px;">Payment History</h4>
+        <h4 style="margin-top:16px;">Payment &amp; TPA Settlement History</h4>
         <table class="print-table">
           <thead><tr><th>Receipt #</th><th>Date</th><th>Type</th><th>Method</th><th>Ref</th><th>Amount</th></tr></thead>
           <tbody>
@@ -455,7 +522,44 @@ window.AHMS = window.AHMS || {};
           </tbody>
         </table>
       ` : ''}
-      <p style="margin-top:24px;font-size:11px;color:#666;text-align:center;">Thank you for choosing PrakritiCare Ayurvedic Hospital. Wishing you holistic health & balance.</p>
+      <p style="margin-top:24px;font-size:11px;color:#64748B;text-align:center;">Thank you for choosing ${esc(s.hospitalName || 'our hospital')}. Wishing you a speedy recovery.</p>
+    `;
+    printHTML(html);
+  }
+
+  function printDischargeSummary(admissionId) {
+    const adm = AHMS.Data.getAdmissionById(admissionId);
+    if (!adm) return;
+    const pat = AHMS.Data.getPatientById(adm.patientId);
+    const doc = AHMS.Data.getDoctorById(adm.doctorId);
+    const ds = adm.dischargeSummary || {};
+
+    const html = `
+      ${hospitalPrintHeader('IN-PATIENT DISCHARGE SUMMARY', adm.id, ds.dischargedAt || adm.admittedAt)}
+      <div style="display:flex;justify-content:space-between;background:#F8FAFC;padding:10px 14px;border-radius:8px;margin-bottom:14px;border:1px solid #E2E8F0;">
+        <div>
+          <strong>Patient Name:</strong> ${esc(pat?.fullName)} (${esc(adm.patientId)})<br/>
+          <strong>Age / Gender:</strong> ${esc(pat?.age)} yrs / ${esc(pat?.gender)} | <strong>Blood Group:</strong> ${esc(pat?.bloodGroup || 'N/A')}<br/>
+          <strong>Ward / Bed:</strong> ${esc(adm.ward)} (${esc(adm.bedNumber)})
+        </div>
+        <div style="text-align:right;">
+          <strong>Attending Consultant:</strong> ${esc(doc?.name || '—')}<br/>
+          <strong>Date of Admission:</strong> ${esc(formatDate(adm.admittedAt))}<br/>
+          <strong>Date of Discharge:</strong> ${esc(formatDate(ds.dischargedAt || 'Active IPD'))}
+        </div>
+      </div>
+      <div style="margin-bottom:10px;"><strong>Final Diagnosis:</strong> ${esc(ds.finalDiagnosis || adm.provisionalDiagnosis)}</div>
+      <div style="margin-bottom:10px;"><strong>Procedures / Surgeries Performed:</strong> ${esc(ds.proceduresPerformed || 'Conservative medical management')}</div>
+      <div style="margin-bottom:10px;"><strong>Course in Hospital:</strong><br/>${esc(ds.hospitalCourse || (adm.roundNotes || []).map((r) => `${r.date} (${r.author}): ${r.note}`).join(' | '))}</div>
+      <div style="margin-bottom:10px;"><strong>Medications on Discharge:</strong><br/>${esc(ds.dischargeMedications || pat?.currentMedications || 'As per attached prescription')}</div>
+      <div style="margin-bottom:10px;"><strong>Follow-Up &amp; Red-Flag Instructions:</strong><br/>${esc(ds.followUpInstructions || 'Follow up in OPD as advised. Report to Emergency immediately for fever, chest pain, or shortness of breath.')}</div>
+      ${ds.followUpDate ? `<div style="margin-bottom:16px;"><strong>Scheduled Follow-Up Date:</strong> ${esc(formatDate(ds.followUpDate))}</div>` : ''}
+      <div style="margin-top:40px;display:flex;justify-content:space-between;">
+        <div>Prepared By: <strong>${esc(ds.dischargedBy || 'Medical Officer')}</strong></div>
+        <div style="text-align:center;border-top:1px solid #333;padding-top:6px;min-width:210px;">
+          <strong>${esc(doc?.name || 'Attending Consultant')}</strong><br/>Consultant Signature
+        </div>
+      </div>
     `;
     printHTML(html);
   }
@@ -470,15 +574,15 @@ window.AHMS = window.AHMS || {};
 
     events.push({
       date: prof.patient.created_at || prof.patient.registrationDate,
-      title: 'Patient Registered',
+      title: `Patient Registered (${prof.patient.patientType || 'OPD'})`,
       badge: 'Registered',
-      detail: `Registered with ID ${prof.patient.id}. Blood Group: ${prof.patient.bloodGroup || 'N/A'}.`
+      detail: `Registered with ID ${prof.patient.id}. Blood Group: ${prof.patient.bloodGroup || 'N/A'} · Payer: ${prof.patient.insuranceProvider || 'Self-Pay'}.`
     });
     prof.appointments.forEach((a) => {
       const doc = AHMS.Data.getDoctorById(a.doctorId);
       events.push({
         date: a.created_at || a.date,
-        title: `Appointment with ${doc ? doc.name : a.doctorId}`,
+        title: `${a.visitType || 'OPD'} Appointment (${a.tokenNumber || a.id}) — ${doc ? doc.name : a.doctorId}`,
         badge: a.status,
         detail: `${formatDate(a.date)} at ${a.time} — ${a.reason}`
       });
@@ -489,13 +593,29 @@ window.AHMS = window.AHMS || {};
         date: c.created_at || c.date,
         title: `Consultation (${c.id}) — ${doc ? doc.name : ''}`,
         badge: c.status,
-        detail: `Diagnosis: ${c.diagnosis || 'Draft'} | Prakriti: ${c.prakriti || '—'}`
+        detail: `Diagnosis: ${c.diagnosis || 'Draft'}${c.icdCode ? ` (${c.icdCode})` : ''} | Disposition: ${c.disposition || 'OPD'}`
+      });
+    });
+    (prof.admissions || []).forEach((adm) => {
+      events.push({
+        date: adm.created_at || adm.admittedAt,
+        title: `IPD Admission (${adm.id}) — ${adm.ward} (${adm.bedNumber})`,
+        badge: adm.status,
+        detail: `${adm.admissionType}: ${adm.provisionalDiagnosis}`
+      });
+    });
+    (prof.surgeries || []).forEach((s) => {
+      events.push({
+        date: s.created_at || s.date,
+        title: `OT Procedure (${s.id}): ${s.procedureName}`,
+        badge: s.status,
+        detail: `${s.otRoom} on ${formatDate(s.date)} at ${s.time}`
       });
     });
     prof.labReports.forEach((r) => {
       events.push({
         date: r.created_at || r.reportDate,
-        title: `Lab Report Published: ${r.testName}`,
+        title: `${r.modality || 'Diagnostic'} Report Published: ${r.testName}`,
         badge: 'Report Ready',
         detail: r.observations || 'Report available for review.'
       });
@@ -551,6 +671,8 @@ window.AHMS = window.AHMS || {};
     refreshIcons,
     statusBadge,
     priorityBadge,
+    triageBadge,
+    renderVitalPills,
     renderWorkflowStepper,
     showToast,
     openModal,
@@ -562,6 +684,7 @@ window.AHMS = window.AHMS || {};
     printLabReport,
     printPharmacyReceipt,
     printInvoice,
+    printDischargeSummary,
     buildPatientTimelineHtml
   };
 })(window.AHMS);

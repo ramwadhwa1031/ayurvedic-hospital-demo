@@ -1,35 +1,35 @@
 /* ==========================================================================
-   PrakritiCare AHMS — Core Design Tokens, Typography, Components & Login
+   ApexCare HMS — Core Design Tokens, Typography, Components & Login
    ========================================================================== */
 
 :root {
-  /* Core Brand Palette — Ayurvedic Healthcare SaaS */
-  --forest-900: #143326;
-  --forest-800: #1B4332;
-  --forest-700: #23533E;
-  --forest-600: #2D6A4F;
-  --sage-500: #40916C;
-  --sage-400: #52B788;
-  --sage-200: #B7E4C7;
-  --sage-100: #E8F3EC;
-  --sage-50:  #F3F9F5;
+  /* Core Brand Palette — Multi-Specialty Clinical SaaS (Deep Navy & Teal) */
+  --forest-900: #082F49;
+  --forest-800: #0B4A6F;
+  --forest-700: #0E5E8A;
+  --forest-600: #0E7490;
+  --sage-500: #0891B2;
+  --sage-400: #06B6D4;
+  --sage-200: #BAE6FD;
+  --sage-100: #E0F2FE;
+  --sage-50:  #F0F9FF;
 
-  /* Warm Beige Accents */
-  --beige-500: #A98754;
-  --beige-300: #D8C8AE;
-  --beige-200: #E9DFCE;
-  --beige-100: #F5EFE6;
-  --beige-50:  #FAF7F2;
+  /* Warm Slate / Teal Accents */
+  --beige-500: #0F766E;
+  --beige-300: #99F6E4;
+  --beige-200: #CCFBF1;
+  --beige-100: #E6FFFA;
+  --beige-50:  #F0FDFA;
 
   /* Neutrals */
   --white: #FFFFFF;
-  --surface: #F6F8F7;
-  --surface-alt: #EFF3F1;
-  --border: #E2E8E5;
-  --border-strong: #CBD5D0;
-  --text-primary: #182620;
-  --text-secondary: #4D5E56;
-  --text-muted: #76887F;
+  --surface: #F8FAFC;
+  --surface-alt: #F1F5F9;
+  --border: #E2E8F0;
+  --border-strong: #CBD5E1;
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-muted: #64748B;
 
   /* Semantic Status Colors */
   --info-bg: #EBF5FB;
@@ -47,10 +47,10 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --shadow-xs: 0 1px 2px rgba(20, 51, 38, 0.04);
-  --shadow-sm: 0 2px 8px rgba(20, 51, 38, 0.06);
-  --shadow-md: 0 8px 24px rgba(20, 51, 38, 0.09);
-  --shadow-lg: 0 16px 40px rgba(20, 51, 38, 0.14);
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.09);
+  --shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.14);
 
   /* Layout */
   --sidebar-width: 264px;
@@ -142,15 +142,15 @@ h1, h2, h3, h4, h5, h6, .font-heading {
 .btn-sage {
   background-color: var(--sage-100);
   color: var(--forest-800);
-  border-color: #CCE3D5;
+  border-color: var(--sage-200);
 }
 .btn-sage:hover:not(:disabled) {
-  background-color: #D7ECDF;
+  background-color: #CFEBFD;
 }
 
 .btn-beige {
   background-color: var(--beige-100);
-  color: #6B522B;
+  color: #0F766E;
   border-color: var(--beige-300);
 }
 .btn-beige:hover:not(:disabled) {
@@ -297,7 +297,7 @@ h1, h2, h3, h4, h5, h6, .font-heading {
 .badge-warning { background: var(--warning-bg);  color: var(--warning-text); }
 .badge-danger  { background: var(--danger-bg);   color: var(--danger-text); }
 .badge-purple  { background: var(--purple-bg);   color: var(--purple-text); }
-.badge-beige   { background: var(--beige-100);   color: #6E5329; }
+.badge-beige   { background: var(--beige-100);   color: #0F766E; }
 .badge-neutral { background: var(--surface-alt); color: var(--text-secondary); }
 
 .priority-urgent {
@@ -383,7 +383,7 @@ h1, h2, h3, h4, h5, h6, .font-heading {
   border-bottom: none;
 }
 .ahms-table tbody tr:hover {
-  background-color: #FAFDFB;
+  background-color: #F8FBFE;
 }
 
 .empty-state {
@@ -418,7 +418,7 @@ h1, h2, h3, h4, h5, h6, .font-heading {
 }
 
 .login-brand-pane {
-  background: var(--forest-800);
+  background: linear-gradient(155deg, #082F49 0%, #0B4A6F 55%, #0E7490 100%);
   color: var(--white);
   padding: 48px 52px;
   display: flex;
@@ -435,7 +435,7 @@ h1, h2, h3, h4, h5, h6, .font-heading {
   width: 420px;
   height: 420px;
   border-radius: 50%;
-  border: 56px solid rgba(149, 213, 178, 0.07);
+  border: 56px solid rgba(186, 230, 253, 0.08);
   pointer-events: none;
 }
 
@@ -459,7 +459,7 @@ h1, h2, h3, h4, h5, h6, .font-heading {
 }
 .login-brand-tag {
   font-size: 12.5px;
-  color: #B7E4C7;
+  color: #BAE6FD;
 }
 
 .login-hero {
@@ -470,8 +470,8 @@ h1, h2, h3, h4, h5, h6, .font-heading {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  background: rgba(233, 223, 206, 0.14);
-  color: var(--beige-200);
+  background: rgba(204, 251, 241, 0.16);
+  color: #CCFBF1;
   padding: 5px 12px;
   border-radius: 99px;
   font-size: 12px;
@@ -486,7 +486,7 @@ h1, h2, h3, h4, h5, h6, .font-heading {
   margin-bottom: 14px;
 }
 .login-hero p {
-  color: #D2E4DA;
+  color: #E0F2FE;
   font-size: 14.5px;
   line-height: 1.65;
   margin-bottom: 26px;
@@ -517,7 +517,7 @@ h1, h2, h3, h4, h5, h6, .font-heading {
 
 .login-pane-footer {
   font-size: 12px;
-  color: #9BB8A8;
+  color: #BAE6FD;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -734,7 +734,7 @@ h1, h2, h3, h4, h5, h6, .font-heading {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    border-bottom: 2px solid #1B4332;
+    border-bottom: 2px solid #0B4A6F;
     padding-bottom: 12px;
     margin-bottom: 16px;
   }
@@ -744,11 +744,11 @@ h1, h2, h3, h4, h5, h6, .font-heading {
     margin: 12px 0;
   }
   .print-table th, .print-table td {
-    border: 1px solid #CFD8D3;
+    border: 1px solid #CBD5E1;
     padding: 7px 10px;
     text-align: left;
   }
   .print-table th {
-    background: #F3F7F5;
+    background: #F1F5F9;
   }
 }

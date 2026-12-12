@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PrakritiCare AHMS — Centralized Billing & Accounts Module
+   ApexCare HMS — Centralized Billing, Insurance/TPA & Accounts Module
    ========================================================================== */
 
 window.AHMS = window.AHMS || {};
@@ -14,8 +14,7 @@ window.AHMS = window.AHMS || {};
       const patients = AHMS.Data.getPatients();
       const isAdmin = options.isAdmin || AHMS.Auth.getCurrentUser()?.role === 'admin';
 
-      // Revenue breakdown by category
-      let consultRev = 0, labRev = 0, medRev = 0, totalPaid = 0, totalPending = 0, totalRefunded = 0;
+      let consultRev = 0, diagRev = 0, ipdOtRev = 0, medRev = 0, totalPaid = 0, totalPending = 0, totalRefunded = 0;
       invoices.forEach((inv) => {
         if (inv.status === 'Refunded') {
           totalRefunded += Number(inv.paidAmount) || 0;
@@ -26,7 +25,8 @@ window.AHMS = window.AHMS || {};
         (inv.items || []).forEach((it) => {
           const amt = Number(it.amount) || 0;
           if (it.category === 'Consultation') consultRev += amt;
-          else if (it.category === 'Laboratory') labRev += amt;
+          else if (['Laboratory', 'Radiology', 'Cardiology'].includes(it.category)) diagRev += amt;
+          else if (['IPD Room & Bed', 'Surgery / OT'].includes(it.category)) ipdOtRev += amt;
           else if (it.category === 'Medicine') medRev += amt;
         });
       });
@@ -34,8 +34,8 @@ window.AHMS = window.AHMS || {};
       container.innerHTML = `
         <div class="page-header">
           <div>
-            <h1 class="page-title">${isAdmin ? 'Billing & Financial Management' : 'Billing & Invoices'}</h1>
-            <p class="page-subtitle">Generate itemized GST invoices, collect Cash/UPI/Card/Bank payments, and track balances</p>
+            <h1 class="page-title">${isAdmin ? 'Billing, TPA & Financial Management' : 'Billing, Insurance & Invoices'}</h1>
+            <p class="page-subtitle">Auto-sync OPD, IPD Bed days, OT Surgeries, Lab/Radiology &amp; Pharmacy into GST invoices with Insurance/TPA &amp; UPI/Cash payments</p>
           </div>
           <div class="page-actions">
             <button class="btn-ahms btn-outline-ahms" id="btn-export-billing-csv">
@@ -50,9 +50,9 @@ window.AHMS = window.AHMS || {};
         <div class="kpi-grid">
           <div class="kpi-card">
             <div>
-              <div class="kpi-label">Collected Revenue</div>
+              <div class="kpi-label">Collected / TPA Settled</div>
               <div class="kpi-value">${AHMS.UI.formatCurrency(totalPaid)}</div>
-              <div class="kpi-sub">${invoices.filter((i) => i.status === 'Paid').length} fully paid invoices</div>
+              <div class="kpi-sub">${invoices.filter((i) => i.status === 'Paid').length} fully settled invoices</div>
             </div>
             <div class="kpi-icon sage"><i data-lucide="indian-rupee"></i></div>
           </div>
@@ -66,9 +66,9 @@ window.AHMS = window.AHMS || {};
           </div>
           <div class="kpi-card">
             <div>
-              <div class="kpi-label">Consultation / Lab / Med</div>
-              <div class="kpi-value" style="font-size:17px;">${AHMS.UI.formatCurrency(consultRev)}</div>
-              <div class="kpi-sub">Lab: ${AHMS.UI.formatCurrency(labRev)} | Med: ${AHMS.UI.formatCurrency(medRev)}</div>
+              <div class="kpi-label">IPD / OT &amp; Diagnostics</div>
+              <div class="kpi-value" style="font-size:18px;">${AHMS.UI.formatCurrency(ipdOtRev)}</div>
+              <div class="kpi-sub">Diag: ${AHMS.UI.formatCurrency(diagRev)} | OPD: ${AHMS.UI.formatCurrency(consultRev)} | Rx: ${AHMS.UI.formatCurrency(medRev)}</div>
             </div>
             <div class="kpi-icon beige"><i data-lucide="pie-chart"></i></div>
           </div>
@@ -76,7 +76,7 @@ window.AHMS = window.AHMS || {};
             <div>
               <div class="kpi-label">Refunds Processed</div>
               <div class="kpi-value">${AHMS.UI.formatCurrency(totalRefunded)}</div>
-              <div class="kpi-sub">${payments.length} total transactions</div>
+              <div class="kpi-sub">${payments.length} ledger transactions</div>
             </div>
             <div class="kpi-icon info"><i data-lucide="rotate-ccw"></i></div>
           </div>
@@ -84,7 +84,7 @@ window.AHMS = window.AHMS || {};
 
         <div class="ahms-tabs" id="billing-tabs">
           <button class="ahms-tab-btn active" data-tab="invoices"><i data-lucide="file-text"></i> Invoices (${invoices.length})</button>
-          <button class="ahms-tab-btn" data-tab="payments"><i data-lucide="credit-card"></i> Payment History (${payments.length})</button>
+          <button class="ahms-tab-btn" data-tab="payments"><i data-lucide="credit-card"></i> Payment &amp; TPA Ledger (${payments.length})</button>
         </div>
 
         <div id="billing-tab-invoices">
@@ -92,7 +92,7 @@ window.AHMS = window.AHMS || {};
             <div class="ahms-card-header">
               <div class="ahms-card-title"><i data-lucide="receipt"></i> All Hospital Invoices</div>
               <div class="filter-bar" style="margin:0;">
-                <input type="text" id="bill-search" class="form-control-ahms search-input" placeholder="Search invoice # or patient..." />
+                <input type="text" id="bill-search" class="form-control-ahms search-input" placeholder="Search invoice #, patient, insurer..." />
                 <select id="bill-status-filter" class="form-select-ahms" style="width:155px;">
                   <option value="">All Statuses</option>
                   <option value="Pending">Pending</option>
@@ -108,11 +108,11 @@ window.AHMS = window.AHMS || {};
                   <tr>
                     <th>Invoice #</th>
                     <th>Patient</th>
+                    <th>Payer / TPA</th>
                     <th>Date</th>
                     <th>Total</th>
                     <th>Paid</th>
                     <th>Balance</th>
-                    <th>Mode</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -126,7 +126,7 @@ window.AHMS = window.AHMS || {};
         <div id="billing-tab-payments" class="hidden">
           <div class="ahms-card">
             <div class="ahms-card-header">
-              <div class="ahms-card-title"><i data-lucide="wallet"></i> Payment Ledger</div>
+              <div class="ahms-card-title"><i data-lucide="wallet"></i> Payment &amp; TPA Settlement Ledger</div>
             </div>
             <div class="table-wrap">
               <table class="ahms-table">
@@ -172,7 +172,7 @@ window.AHMS = window.AHMS || {};
         const st = container.querySelector('#bill-status-filter')?.value || '';
         const list = AHMS.Data.getInvoices().filter((inv) => {
           const pat = AHMS.Data.getPatientById(inv.patientId);
-          const hay = `${inv.id} ${inv.patientId} ${pat?.fullName || ''}`.toLowerCase();
+          const hay = `${inv.id} ${inv.patientId} ${pat?.fullName || ''} ${inv.insuranceProvider || ''}`.toLowerCase();
           if (q && !hay.includes(q)) return false;
           if (st && inv.status !== st) return false;
           return true;
@@ -194,11 +194,14 @@ window.AHMS = window.AHMS || {};
                 <div style="font-weight:600;">${AHMS.UI.esc(pat?.fullName || inv.patientId)}</div>
                 <small style="color:var(--text-muted);">${AHMS.UI.esc(inv.patientId)}</small>
               </td>
+              <td>
+                <div style="font-size:12.5px;">${AHMS.UI.esc(inv.insuranceProvider || inv.payerType || 'Self-Pay')}</div>
+                ${inv.insurancePolicyNo ? `<small style="color:var(--text-muted);">${AHMS.UI.esc(inv.insurancePolicyNo)}</small>` : ''}
+              </td>
               <td>${AHMS.UI.formatDate(inv.date)}</td>
               <td><strong>${AHMS.UI.formatCurrency(inv.total)}</strong></td>
               <td style="color:var(--success-text);font-weight:600;">${AHMS.UI.formatCurrency(inv.paidAmount)}</td>
               <td style="color:${inv.balanceAmount > 0 ? 'var(--danger-text)' : 'var(--text-muted)'};font-weight:600;">${AHMS.UI.formatCurrency(inv.balanceAmount)}</td>
-              <td>${AHMS.UI.esc(inv.paymentMethod || '—')}</td>
               <td>${AHMS.UI.statusBadge(inv.status)}</td>
               <td>
                 <div style="display:flex;gap:5px;flex-wrap:wrap;">
@@ -245,16 +248,15 @@ window.AHMS = window.AHMS || {};
       container.querySelector('#btn-export-billing-csv')?.addEventListener('click', () => {
         const list = AHMS.Data.getInvoices();
         AHMS.UI.exportCSV(
-          'ahms-invoices-report.csv',
-          ['Invoice #', 'Patient ID', 'Patient Name', 'Date', 'Subtotal', 'Discount', 'Tax', 'Total', 'Paid', 'Balance', 'Status', 'Payment Mode'],
+          'hms-invoices-report.csv',
+          ['Invoice #', 'Patient ID', 'Patient Name', 'Payer / TPA', 'Date', 'Subtotal', 'Discount', 'Tax', 'Total', 'Paid', 'Balance', 'Status', 'Payment Mode'],
           list.map((i) => {
             const p = AHMS.Data.getPatientById(i.patientId);
-            return [i.id, i.patientId, p?.fullName || '', i.date, i.subtotal, i.discount, i.taxAmount, i.total, i.paidAmount, i.balanceAmount, i.status, i.paymentMethod];
+            return [i.id, i.patientId, p?.fullName || '', i.insuranceProvider || i.payerType || 'Self-Pay', i.date, i.subtotal, i.discount, i.taxAmount, i.total, i.paidAmount, i.balanceAmount, i.status, i.paymentMethod];
           })
         );
       });
 
-      // Tab switcher
       container.querySelectorAll('#billing-tabs .ahms-tab-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           container.querySelectorAll('#billing-tabs .ahms-tab-btn').forEach((x) => x.classList.remove('active'));
@@ -272,40 +274,48 @@ window.AHMS = window.AHMS || {};
       const patients = AHMS.Data.getPatients();
       const settings = AHMS.Data.getSettings();
       const treatments = settings.treatmentCategories || [];
+      const insurers = settings.insuranceProviders || ['Self-Pay (Direct)'];
       let lineItems = [];
 
       const defaultPatId = preselectPatientId || (patients[0] ? patients[0].id : '');
+      const defaultPat = AHMS.Data.getPatientById(defaultPatId);
       if (defaultPatId) {
         lineItems = AHMS.Data.suggestBillableItemsForPatient(defaultPatId);
       }
 
       AHMS.UI.openModal({
-        title: 'Generate New Patient Invoice',
+        title: 'Generate Itemized Hospital Invoice',
         icon: 'receipt',
-        size: 'modal-lg',
+        size: 'modal-xl',
         bodyHtml: `
           <div class="row g-3 mb-3">
-            <div class="col-md-6">
+            <div class="col-md-5">
               <label class="form-label-ahms">Select Patient <span class="req">*</span></label>
               <select id="inv-patient-select" class="form-select-ahms">
                 ${patients.map((p) => `<option value="${p.id}" ${p.id === defaultPatId ? 'selected' : ''}>${AHMS.UI.esc(p.fullName)} (${p.id}) — ${AHMS.UI.esc(p.workflowStatus)}</option>`).join('')}
               </select>
             </div>
             <div class="col-md-3">
+              <label class="form-label-ahms">Payer / Insurance TPA</label>
+              <select id="inv-ins-provider" class="form-select-ahms">
+                ${insurers.map((ins) => `<option value="${AHMS.UI.esc(ins)}" ${defaultPat?.insuranceProvider === ins ? 'selected' : ''}>${AHMS.UI.esc(ins)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="col-md-2">
               <label class="form-label-ahms">Invoice Date</label>
               <input type="date" id="inv-date" class="form-control-ahms" value="${new Date().toISOString().split('T')[0]}" />
             </div>
-            <div class="col-md-3">
-              <label class="form-label-ahms">Quick Add Therapy</label>
+            <div class="col-md-2">
+              <label class="form-label-ahms">Quick Procedure</label>
               <select id="inv-quick-treatment" class="form-select-ahms">
-                <option value="">+ Add Treatment...</option>
+                <option value="">+ Add Service...</option>
                 ${treatments.map((t) => `<option value="${t.id}">${AHMS.UI.esc(t.name)} (₹${t.price})</option>`).join('')}
               </select>
             </div>
           </div>
 
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <strong style="font-size:13.5px;color:var(--forest-800);">Itemized Charges (Auto-synced from Consultation, Lab & Pharmacy)</strong>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+            <strong style="font-size:13.5px;color:var(--forest-800);">Itemized Charges (Auto-synced from OPD, IPD Bed Days, OT, Diagnostics &amp; Pharmacy)</strong>
             <button type="button" class="btn-ahms btn-sm-ahms btn-sage" id="btn-add-inv-line">
               <i data-lucide="plus"></i> Add Custom Charge
             </button>
@@ -315,7 +325,7 @@ window.AHMS = window.AHMS || {};
             <table class="ahms-table">
               <thead>
                 <tr>
-                  <th style="width:140px;">Category</th>
+                  <th style="width:150px;">Department</th>
                   <th>Description</th>
                   <th style="width:72px;">Qty</th>
                   <th style="width:110px;">Rate (₹)</th>
@@ -339,9 +349,9 @@ window.AHMS = window.AHMS || {};
                   <input type="number" min="0" max="28" step="0.5" id="inv-tax-rate" class="form-control-ahms" value="${settings.gstRate ?? 5}" />
                 </div>
                 <div class="col-6">
-                  <label class="form-label-ahms">Payment Now (₹)</label>
+                  <label class="form-label-ahms">Payment / TPA Now (₹)</label>
                   <input type="number" min="0" step="1" id="inv-initial-pay" class="form-control-ahms" value="0" placeholder="0 = Pay Later" />
-                  <div class="form-hint">Enter full or partial/advance amount</div>
+                  <div class="form-hint">Enter patient advance or TPA approved amt</div>
                 </div>
                 <div class="col-6">
                   <label class="form-label-ahms">Payment Method</label>
@@ -350,6 +360,7 @@ window.AHMS = window.AHMS || {};
                     <option value="Cash">Cash</option>
                     <option value="Card">Card</option>
                     <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="Insurance / TPA">Insurance / TPA</option>
                   </select>
                 </div>
                 <div class="col-12">
@@ -415,7 +426,7 @@ window.AHMS = window.AHMS || {};
           recalc();
           return;
         }
-        const cats = ['Registration', 'Consultation', 'Laboratory', 'Medicine', 'Treatment', 'Other'];
+        const cats = ['Registration', 'Consultation', 'Laboratory', 'Radiology', 'Cardiology', 'IPD Room & Bed', 'Surgery / OT', 'Medicine', 'Treatment', 'Other'];
         tbody.innerHTML = lineItems.map((it, idx) => `
           <tr>
             <td>
@@ -458,6 +469,10 @@ window.AHMS = window.AHMS || {};
 
       document.getElementById('inv-patient-select')?.addEventListener('change', (e) => {
         lineItems = AHMS.Data.suggestBillableItemsForPatient(e.target.value);
+        const p = AHMS.Data.getPatientById(e.target.value);
+        if (p?.insuranceProvider) {
+          document.getElementById('inv-ins-provider').value = p.insuranceProvider;
+        }
         renderLines();
       });
 
@@ -503,15 +518,21 @@ window.AHMS = window.AHMS || {};
           rate: Number(it.rate) || 0,
           amount: (Number(it.qty) || 1) * (Number(it.rate) || 0)
         }));
+        const insProv = document.getElementById('inv-ins-provider').value;
+        const payMethod = document.getElementById('inv-pay-method').value;
+        const initPay = Number(document.getElementById('inv-initial-pay').value) || 0;
 
         const inv = AHMS.Data.createInvoice({
           patientId: patId,
           date: document.getElementById('inv-date').value,
+          insuranceProvider: insProv,
+          payerType: insProv === 'Self-Pay (Direct)' ? 'Self-Pay (Direct)' : 'Insurance / TPA Cashless',
+          insuranceCoveredAmount: payMethod === 'Insurance / TPA' ? initPay : 0,
           items: finalItems,
           discount: Number(document.getElementById('inv-discount').value) || 0,
           taxRate: Number(document.getElementById('inv-tax-rate').value) || 0,
-          initialPayment: Number(document.getElementById('inv-initial-pay').value) || 0,
-          paymentMethod: document.getElementById('inv-pay-method').value
+          initialPayment: initPay,
+          paymentMethod: payMethod
         });
         AHMS.UI.closeModal();
         AHMS.UI.showToast('Invoice Generated', `${inv.id} created (${AHMS.UI.formatCurrency(inv.total)}).`, 'success');
@@ -525,7 +546,7 @@ window.AHMS = window.AHMS || {};
       const pat = AHMS.Data.getPatientById(inv.patientId);
 
       AHMS.UI.openModal({
-        title: `Collect Payment — ${inv.id}`,
+        title: `Collect Payment / TPA Settlement — ${inv.id}`,
         icon: 'indian-rupee',
         size: 'modal-sm',
         bodyHtml: `
@@ -539,7 +560,7 @@ window.AHMS = window.AHMS || {};
           <div class="mb-3">
             <label class="form-label-ahms">Amount Receiving (₹) <span class="req">*</span></label>
             <input type="number" id="pay-amount" class="form-control-ahms" min="1" max="${inv.balanceAmount}" step="0.5" value="${inv.balanceAmount}" />
-            <div class="form-hint">Enter less than balance for partial payment.</div>
+            <div class="form-hint">Enter less than balance for partial / co-pay settlement.</div>
           </div>
           <div class="mb-3">
             <label class="form-label-ahms">Payment Method <span class="req">*</span></label>
@@ -548,11 +569,12 @@ window.AHMS = window.AHMS || {};
               <option value="Cash">Cash</option>
               <option value="Card">Card</option>
               <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Insurance / TPA">Insurance / TPA Settlement</option>
             </select>
           </div>
           <div class="mb-2">
-            <label class="form-label-ahms">Transaction / Reference ID</label>
-            <input type="text" id="pay-ref" class="form-control-ahms" placeholder="e.g. UPI-83920192 or Cash Receipt" />
+            <label class="form-label-ahms">Transaction / TPA Claim Ref ID</label>
+            <input type="text" id="pay-ref" class="form-control-ahms" placeholder="e.g. UPI-83920192 or TPA-CLAIM-01" />
           </div>
         `,
         footerHtml: `
@@ -591,7 +613,7 @@ window.AHMS = window.AHMS || {};
           <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;background:var(--surface);padding:14px;border-radius:10px;margin-bottom:14px;">
             <div>
               <div style="font-weight:700;font-size:15px;">${AHMS.UI.esc(pat?.fullName || inv.patientId)}</div>
-              <small style="color:var(--text-secondary);">${AHMS.UI.esc(inv.patientId)} | Ph: ${AHMS.UI.esc(pat?.mobile || '—')}</small>
+              <small style="color:var(--text-secondary);">${AHMS.UI.esc(inv.patientId)} | Ph: ${AHMS.UI.esc(pat?.mobile || '—')} | Payer: ${AHMS.UI.esc(inv.insuranceProvider || 'Self-Pay')}</small>
             </div>
             <div style="text-align:right;">
               ${AHMS.UI.statusBadge(inv.status)}
@@ -599,7 +621,7 @@ window.AHMS = window.AHMS || {};
             </div>
           </div>
           <table class="ahms-table mb-3">
-            <thead><tr><th>Category</th><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
+            <thead><tr><th>Department</th><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
             <tbody>
               ${(inv.items || []).map((it) => `
                 <tr>
@@ -617,11 +639,11 @@ window.AHMS = window.AHMS || {};
             <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>Discount:</span><span>- ${AHMS.UI.formatCurrency(inv.discount)}</span></div>
             <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>GST (${inv.taxRate || 0}%):</span><span>${AHMS.UI.formatCurrency(inv.taxAmount)}</span></div>
             <div style="display:flex;justify-content:space-between;padding-top:6px;border-top:1px solid var(--border);font-size:15px;"><strong>Total:</strong><strong>${AHMS.UI.formatCurrency(inv.total)}</strong></div>
-            <div style="display:flex;justify-content:space-between;margin-top:4px;color:var(--success-text);"><span>Paid:</span><strong>${AHMS.UI.formatCurrency(inv.paidAmount)}</strong></div>
+            <div style="display:flex;justify-content:space-between;margin-top:4px;color:var(--success-text);"><span>Paid / TPA:</span><strong>${AHMS.UI.formatCurrency(inv.paidAmount)}</strong></div>
             <div style="display:flex;justify-content:space-between;color:var(--danger-text);"><span>Balance:</span><strong>${AHMS.UI.formatCurrency(inv.balanceAmount)}</strong></div>
           </div>
           ${pays.length ? `
-            <h5 style="font-size:13.5px;margin:16px 0 8px;">Payment History</h5>
+            <h5 style="font-size:13.5px;margin:16px 0 8px;">Payment &amp; TPA History</h5>
             <table class="ahms-table">
               <thead><tr><th>Receipt</th><th>Date</th><th>Type</th><th>Method</th><th>Ref</th><th>Amount</th></tr></thead>
               <tbody>

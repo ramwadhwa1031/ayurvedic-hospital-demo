@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PrakritiCare AHMS — Receptionist Module (Patients, Appointments, Queue, Billing)
+   ApexCare HMS — Receptionist / Front Desk Module (Patients, ER, Slots, IPD, Billing)
    ========================================================================== */
 
 window.AHMS = window.AHMS || {};
@@ -12,8 +12,10 @@ window.AHMS = window.AHMS || {};
       switch (route) {
         case 'rec-dashboard': this.renderDashboard(container); break;
         case 'rec-patients': this.renderPatients(container); break;
+        case 'rec-emergency': this.renderEmergencyIntake(container); break;
         case 'rec-appointments': this.renderAppointments(container); break;
         case 'rec-queue': this.renderQueue(container); break;
+        case 'rec-ipd': AHMS.IPD.renderWardAndBedsView(container, { isReception: true }); break;
         case 'rec-billing': AHMS.Billing.render(container, { isAdmin: false }); break;
         default: this.renderDashboard(container);
       }
@@ -26,6 +28,8 @@ window.AHMS = window.AHMS || {};
       const patients = AHMS.Data.getPatients();
       const apts = AHMS.Data.getAppointments();
       const invoices = AHMS.Data.getInvoices();
+      const beds = AHMS.Data.getBeds();
+      const availBeds = beds.filter((b) => b.status === 'Available').length;
       const today = new Date().toISOString().split('T')[0];
       const todayApts = apts.filter((a) => a.date === today && a.status !== 'Cancelled');
       const waitingForDoc = apts.filter((a) => ['Waiting for Consultation', 'Sent to Doctor'].includes(a.status));
@@ -34,10 +38,11 @@ window.AHMS = window.AHMS || {};
       container.innerHTML = `
         <div class="page-header">
           <div>
-            <h1 class="page-title">Receptionist Front Desk</h1>
-            <p class="page-subtitle">Manage patient registrations, appointments, live hospital queue & billing</p>
+            <h1 class="page-title">Receptionist Front Desk &amp; Admissions</h1>
+            <p class="page-subtitle">Manage patient registrations, Emergency/ER intake, doctor slot scheduling, IPD bed allocation &amp; billing</p>
           </div>
           <div class="page-actions">
+            <button class="btn-ahms btn-danger-ahms" id="rec-dash-er"><i data-lucide="siren"></i> Emergency / ER Intake</button>
             <button class="btn-ahms btn-sage" id="rec-dash-book"><i data-lucide="calendar-plus"></i> Book Appointment</button>
             <button class="btn-ahms btn-primary-ahms" id="rec-dash-reg" data-tour="btn-register-patient"><i data-lucide="user-plus"></i> Register New Patient</button>
           </div>
@@ -48,7 +53,7 @@ window.AHMS = window.AHMS || {};
             <div>
               <div class="kpi-label">Registered Patients</div>
               <div class="kpi-value">${patients.length}</div>
-              <div class="kpi-sub">Total hospital directory</div>
+              <div class="kpi-sub">${patients.filter((p) => p.patientType === 'IPD').length} IPD · ${patients.filter((p) => p.patientType === 'Emergency').length} ER</div>
             </div>
             <div class="kpi-icon sage"><i data-lucide="users"></i></div>
           </div>
@@ -62,11 +67,11 @@ window.AHMS = window.AHMS || {};
           </div>
           <div class="kpi-card">
             <div>
-              <div class="kpi-label">Active Queue</div>
-              <div class="kpi-value">${waitingForDoc.length}</div>
-              <div class="kpi-sub">Awaiting / sent to consultation</div>
+              <div class="kpi-label">Available Ward / ICU Beds</div>
+              <div class="kpi-value">${availBeds} / ${beds.length}</div>
+              <div class="kpi-sub">${waitingForDoc.length} in active OPD queue</div>
             </div>
-            <div class="kpi-icon warning"><i data-lucide="list-ordered"></i></div>
+            <div class="kpi-icon warning"><i data-lucide="bed-double"></i></div>
           </div>
           <div class="kpi-card">
             <div>
@@ -80,13 +85,13 @@ window.AHMS = window.AHMS || {};
 
         <div class="ahms-card mb-3">
           <div class="ahms-card-header">
-            <div class="ahms-card-title"><i data-lucide="calendar-check"></i> Today's Appointments & Quick Send to Doctor</div>
+            <div class="ahms-card-title"><i data-lucide="calendar-check"></i> Today's OPD / ER Appointments &amp; Quick Send to Doctor</div>
             <button class="btn-ahms btn-sm-ahms btn-outline-ahms" id="rec-dash-all-apts">All Appointments</button>
           </div>
           <div class="table-wrap">
             <table class="ahms-table">
               <thead>
-                <tr><th>Time</th><th>Patient</th><th>Doctor & Dept</th><th>Reason</th><th>Priority</th><th>Status</th><th>Action</th></tr>
+                <tr><th>Token &amp; Time</th><th>Patient</th><th>Doctor &amp; Dept</th><th>Reason</th><th>Triage</th><th>Status</th><th>Action</th></tr>
               </thead>
               <tbody>
                 ${todayApts.length === 0 ? `<tr><td colspan="7"><div class="empty-state"><p>No appointments scheduled for today yet.</p></div></td></tr>` : todayApts.map((a) => {
@@ -94,11 +99,11 @@ window.AHMS = window.AHMS || {};
                   const doc = AHMS.Data.getDoctorById(a.doctorId);
                   return `
                     <tr>
-                      <td><strong>${AHMS.UI.esc(a.time)}</strong></td>
+                      <td><code>${AHMS.UI.esc(a.tokenNumber || '')}</code><br/><strong>${AHMS.UI.esc(a.time)}</strong></td>
                       <td><strong>${AHMS.UI.esc(pat?.fullName || a.patientId)}</strong><br/><small style="color:var(--text-muted);">${a.patientId}</small></td>
                       <td>${AHMS.UI.esc(doc?.name || a.doctorId)}<br/><small style="color:var(--text-muted);">${AHMS.UI.esc(a.department)}</small></td>
                       <td><small>${AHMS.UI.esc(a.reason)}</small></td>
-                      <td>${AHMS.UI.priorityBadge(a.priority)}</td>
+                      <td>${AHMS.UI.triageBadge(a.triageLevel || pat?.triageLevel)}</td>
                       <td>${AHMS.UI.statusBadge(pat?.workflowStatus || a.status)}</td>
                       <td>
                         ${a.status === 'Waiting for Consultation' ? `
@@ -122,6 +127,7 @@ window.AHMS = window.AHMS || {};
 
       container.querySelector('#rec-dash-reg')?.addEventListener('click', () => this.openPatientFormModal(null, () => this.renderDashboard(container)));
       container.querySelector('#rec-dash-book')?.addEventListener('click', () => this.openAppointmentModal(null, null, () => this.renderDashboard(container)));
+      container.querySelector('#rec-dash-er')?.addEventListener('click', () => AHMS.App.navigate('rec-emergency'));
       container.querySelector('#rec-dash-all-apts')?.addEventListener('click', () => AHMS.App.navigate('rec-appointments'));
       container.querySelectorAll('.btn-quick-send').forEach((b) => b.addEventListener('click', () => {
         AHMS.Data.sendPatientToDoctor(b.dataset.id);
@@ -136,6 +142,170 @@ window.AHMS = window.AHMS || {};
     },
 
     /* ======================================================================
+       EMERGENCY / CASUALTY QUICK INTAKE
+       ====================================================================== */
+    renderEmergencyIntake(container) {
+      const doctors = AHMS.Data.getDoctors().filter((d) => d.status === 'Active');
+      const availERBeds = AHMS.Data.getBeds().filter((b) => b.status === 'Available');
+      const patients = AHMS.Data.getPatients();
+      const erCases = patients.filter((p) => p.patientType === 'Emergency' || p.triageLevel === 'Red');
+
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Emergency / Casualty Triage Intake</h1>
+            <p class="page-subtitle">Rapid registration &amp; triage classification (Red / Yellow / Green) with instant ER Doctor &amp; Bed assignment</p>
+          </div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-lg-7">
+            <div class="ahms-card">
+              <div class="ahms-card-header">
+                <div class="ahms-card-title"><i data-lucide="siren"></i> Rapid ER Walk-In / Ambulance Registration</div>
+              </div>
+              <div class="ahms-card-body">
+                <form id="er-intake-form">
+                  <div class="row g-3">
+                    <div class="col-md-6">
+                      <label class="form-label-ahms">Existing Patient (Optional)</label>
+                      <select id="er-existing" class="form-select-ahms">
+                        <option value="">-- New Emergency Walk-In --</option>
+                        ${patients.map((p) => `<option value="${p.id}">${AHMS.UI.esc(p.fullName)} (${p.id})</option>`).join('')}
+                      </select>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label-ahms">Patient Name <span class="req">*</span></label>
+                      <input type="text" id="er-name" class="form-control-ahms" placeholder="Full Name or Unknown Adult Male" required />
+                    </div>
+                    <div class="col-md-3">
+                      <label class="form-label-ahms">Age</label>
+                      <input type="number" id="er-age" class="form-control-ahms" value="35" />
+                    </div>
+                    <div class="col-md-3">
+                      <label class="form-label-ahms">Gender</label>
+                      <select id="er-gender" class="form-select-ahms">
+                        <option>Male</option><option>Female</option><option>Other</option>
+                      </select>
+                    </div>
+                    <div class="col-md-6">
+                      <label class="form-label-ahms">Contact / Attendant Phone</label>
+                      <input type="tel" id="er-mobile" class="form-control-ahms" placeholder="10-digit mobile" />
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label-ahms">Triage Level <span class="req">*</span></label>
+                      <select id="er-triage" class="form-select-ahms">
+                        <option value="Red">Red — Immediate / Critical</option>
+                        <option value="Yellow" selected>Yellow — Urgent</option>
+                        <option value="Green">Green — Non-Urgent</option>
+                      </select>
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label-ahms">Assign ER / Attending Doctor <span class="req">*</span></label>
+                      <select id="er-doc" class="form-select-ahms">
+                        ${doctors.map((d) => `<option value="${d.id}">${AHMS.UI.esc(d.name)} (${AHMS.UI.esc(d.specialization)})</option>`).join('')}
+                      </select>
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label-ahms">Assign ER Bay / ICU Bed</label>
+                      <select id="er-bed" class="form-select-ahms">
+                        <option value="">ER Outpatient Bay (No IPD)</option>
+                        ${availERBeds.map((b) => `<option value="${b.id}">${AHMS.UI.esc(b.bedNumber)} — ${AHMS.UI.esc(b.ward)}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div class="col-md-3"><label class="form-label-ahms">BP (mmHg)</label><input id="er-bp" class="form-control-ahms" placeholder="110/70" /></div>
+                    <div class="col-md-3"><label class="form-label-ahms">Pulse (bpm)</label><input id="er-hr" class="form-control-ahms" placeholder="98" /></div>
+                    <div class="col-md-3"><label class="form-label-ahms">SpO₂ (%)</label><input id="er-spo2" class="form-control-ahms" placeholder="96" /></div>
+                    <div class="col-md-3"><label class="form-label-ahms">Temp (°F)</label><input id="er-temp" class="form-control-ahms" placeholder="98.6" /></div>
+                    <div class="col-12">
+                      <label class="form-label-ahms">Emergency Chief Complaint / Trauma Details <span class="req">*</span></label>
+                      <input type="text" id="er-complaint" class="form-control-ahms" placeholder="e.g. Chest pain, RTA trauma, acute breathlessness" required />
+                    </div>
+                    <div class="col-12" style="display:flex;justify-content:space-between;align-items:center;">
+                      <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+                        <input type="checkbox" id="er-mlc" /> Medico-Legal Case (MLC)
+                      </label>
+                      <button type="submit" class="btn-ahms btn-danger-ahms" style="font-weight:700;">
+                        <i data-lucide="siren"></i> Admit &amp; Alert ER Doctor Immediately
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-5">
+            <div class="ahms-card">
+              <div class="ahms-card-header">
+                <div class="ahms-card-title"><i data-lucide="activity"></i> Active Emergency / Critical Cases (${erCases.length})</div>
+              </div>
+              <div class="ahms-card-body">
+                ${erCases.length === 0 ? '<div class="empty-state"><p>No active ER cases.</p></div>' : erCases.map((p) => `
+                  <div style="padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:8px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                      <strong>${AHMS.UI.esc(p.fullName)} (${p.id})</strong>
+                      ${AHMS.UI.triageBadge(p.triageLevel)}
+                    </div>
+                    <div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">${AHMS.UI.esc(p.conditions || 'Emergency Evaluation')}</div>
+                    <div style="margin-top:6px;">${AHMS.UI.renderVitalPills(p.vitalsHistory?.[0])}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      const existingSel = container.querySelector('#er-existing');
+      existingSel?.addEventListener('change', () => {
+        const pat = AHMS.Data.getPatientById(existingSel.value);
+        if (pat) {
+          document.getElementById('er-name').value = pat.fullName;
+          document.getElementById('er-age').value = pat.age;
+          document.getElementById('er-gender').value = pat.gender;
+          document.getElementById('er-mobile').value = pat.mobile;
+        }
+      });
+
+      container.querySelector('#er-intake-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fullName = document.getElementById('er-name').value.trim();
+        const chiefComplaint = document.getElementById('er-complaint').value.trim();
+        if (!fullName || !chiefComplaint) {
+          AHMS.UI.showToast('Required Fields', 'Patient name and emergency complaint are required.', 'warning');
+          return;
+        }
+        try {
+          const res = AHMS.Data.registerEmergencyCase({
+            existingPatientId: existingSel.value || null,
+            fullName,
+            age: document.getElementById('er-age').value,
+            gender: document.getElementById('er-gender').value,
+            mobile: document.getElementById('er-mobile').value.trim() || '9999999999',
+            triageLevel: document.getElementById('er-triage').value,
+            doctorId: document.getElementById('er-doc').value,
+            assignBedId: document.getElementById('er-bed').value || null,
+            chiefComplaint,
+            mlc: document.getElementById('er-mlc').checked,
+            vitals: {
+              bp: document.getElementById('er-bp').value.trim(),
+              pulse: document.getElementById('er-hr').value.trim(),
+              spo2: document.getElementById('er-spo2').value.trim(),
+              temp: document.getElementById('er-temp').value.trim()
+            }
+          });
+          AHMS.UI.showToast('ER Case Logged', `${res.patient.fullName} pushed immediately to Doctor Queue.`, 'success');
+          this.renderEmergencyIntake(container);
+        } catch (err) {
+          AHMS.UI.showToast('ER Intake Error', err.message, 'danger');
+        }
+      });
+
+      AHMS.UI.refreshIcons();
+    },
+
+    /* ======================================================================
        A & B. PATIENT REGISTRATION & MANAGEMENT
        ====================================================================== */
     renderPatients(container, options = {}) {
@@ -143,7 +313,7 @@ window.AHMS = window.AHMS || {};
         <div class="page-header">
           <div>
             <h1 class="page-title">${options.isAdmin ? 'Hospital Patient Directory' : 'Patient Registration & Records'}</h1>
-            <p class="page-subtitle">Register new patients, prevent duplicate mobiles, update details, and inspect complete medical histories</p>
+            <p class="page-subtitle">Register OPD/IPD/ER patients, manage insurance/TPA policies, prevent duplicates, and view complete medical histories</p>
           </div>
           <div class="page-actions">
             <button class="btn-ahms btn-primary-ahms" id="btn-register-patient" data-tour="btn-register-patient">
@@ -156,8 +326,8 @@ window.AHMS = window.AHMS || {};
           <div class="ahms-card-header">
             <div class="ahms-card-title"><i data-lucide="users"></i> All Registered Patients</div>
             <div class="filter-bar" style="margin:0;">
-              <input type="text" id="pat-search" class="form-control-ahms search-input" placeholder="Search name, ID, mobile..." />
-              <select id="pat-status-filter" class="form-select-ahms" style="width:190px;">
+              <input type="text" id="pat-search" class="form-control-ahms search-input" placeholder="Search name, ID, mobile, insurance..." />
+              <select id="pat-status-filter" class="form-select-ahms" style="width:205px;">
                 <option value="">All Workflow Statuses</option>
                 ${AHMS.Data.WORKFLOW_STATUSES.map((s) => `<option value="${s}">${s}</option>`).join('')}
               </select>
@@ -170,10 +340,9 @@ window.AHMS = window.AHMS || {};
                   <th>Patient ID</th>
                   <th>Patient Name</th>
                   <th>Age / Gender</th>
-                  <th>Mobile</th>
-                  <th>Blood Group</th>
+                  <th>Mobile &amp; Insurance</th>
+                  <th>Blood</th>
                   <th>Workflow Status</th>
-                  <th>Registered</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -187,7 +356,7 @@ window.AHMS = window.AHMS || {};
         const q = (container.querySelector('#pat-search')?.value || '').toLowerCase();
         const st = container.querySelector('#pat-status-filter')?.value || '';
         const list = AHMS.Data.getPatients().filter((p) => {
-          const hay = `${p.id} ${p.fullName} ${p.mobile} ${p.email || ''}`.toLowerCase();
+          const hay = `${p.id} ${p.fullName} ${p.mobile} ${p.email || ''} ${p.insuranceProvider || ''}`.toLowerCase();
           if (q && !hay.includes(q)) return false;
           if (st && p.workflowStatus !== st) return false;
           return true;
@@ -195,28 +364,34 @@ window.AHMS = window.AHMS || {};
 
         const tbody = container.querySelector('#patients-tbody');
         if (!list.length) {
-          tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state"><i data-lucide="users"></i><h5>No patients found</h5><p>Click "Register New Patient" to add a patient record.</p></div></td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><i data-lucide="users"></i><h5>No patients found</h5><p>Click "Register New Patient" to add a patient record.</p></div></td></tr>`;
           AHMS.UI.refreshIcons();
           return;
         }
 
         tbody.innerHTML = list.map((p) => `
           <tr>
-            <td><code style="color:var(--forest-800);font-weight:700;">${AHMS.UI.esc(p.id)}</code></td>
+            <td>
+              <code style="color:var(--forest-800);font-weight:700;">${AHMS.UI.esc(p.id)}</code>
+              <br/><span class="status-badge badge-neutral" style="margin-top:2px;">${AHMS.UI.esc(p.patientType || 'OPD')}</span>
+            </td>
             <td>
               <div style="font-weight:700;">${AHMS.UI.esc(p.fullName)}</div>
               <small style="color:var(--text-muted);">${AHMS.UI.esc(p.conditions || 'No chronic conditions')}</small>
             </td>
             <td>${p.age} yrs / ${AHMS.UI.esc(p.gender)}</td>
-            <td>${AHMS.UI.esc(p.mobile)}</td>
+            <td>
+              <div>${AHMS.UI.esc(p.mobile)}</div>
+              <small style="color:var(--forest-700);">${AHMS.UI.esc(p.insuranceProvider || 'Self-Pay')}</small>
+            </td>
             <td><span class="status-badge badge-beige">${AHMS.UI.esc(p.bloodGroup || 'N/A')}</span></td>
             <td>${AHMS.UI.statusBadge(p.workflowStatus)}</td>
-            <td>${AHMS.UI.formatDate(p.registrationDate)}</td>
             <td>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
                 <button class="btn-ahms btn-sm-ahms btn-outline-ahms btn-pat-history" data-id="${p.id}" title="View Complete History"><i data-lucide="history"></i> History</button>
                 <button class="btn-ahms btn-sm-ahms btn-sage btn-pat-edit" data-id="${p.id}" title="Edit Patient"><i data-lucide="pencil"></i></button>
                 <button class="btn-ahms btn-sm-ahms btn-primary-ahms btn-pat-apt" data-id="${p.id}" title="Book Appointment"><i data-lucide="calendar-plus"></i> Book</button>
+                <button class="btn-ahms btn-sm-ahms btn-sage btn-pat-admit" data-id="${p.id}" title="Admit to IPD Bed"><i data-lucide="bed-double"></i></button>
                 <button class="btn-ahms btn-sm-ahms btn-beige btn-pat-bill" data-id="${p.id}" title="Generate Invoice"><i data-lucide="receipt"></i></button>
               </div>
             </td>
@@ -226,6 +401,7 @@ window.AHMS = window.AHMS || {};
         tbody.querySelectorAll('.btn-pat-history').forEach((b) => b.addEventListener('click', () => this.openPatientHistoryModal(b.dataset.id)));
         tbody.querySelectorAll('.btn-pat-edit').forEach((b) => b.addEventListener('click', () => this.openPatientFormModal(AHMS.Data.getPatientById(b.dataset.id), renderRows)));
         tbody.querySelectorAll('.btn-pat-apt').forEach((b) => b.addEventListener('click', () => this.openAppointmentModal(null, b.dataset.id, renderRows)));
+        tbody.querySelectorAll('.btn-pat-admit').forEach((b) => b.addEventListener('click', () => AHMS.IPD.openAdmitModal(b.dataset.id, null, renderRows)));
         tbody.querySelectorAll('.btn-pat-bill').forEach((b) => b.addEventListener('click', () => AHMS.Billing.openCreateInvoiceModal(b.dataset.id, renderRows)));
         AHMS.UI.refreshIcons();
       };
@@ -240,6 +416,7 @@ window.AHMS = window.AHMS || {};
     openPatientFormModal(patient = null, onSaved = null) {
       const autoId = patient ? patient.id : AHMS.Data.generateNextPatientId();
       const today = new Date().toISOString().split('T')[0];
+      const insurers = AHMS.Data.getSettings().insuranceProviders || ['Self-Pay (Direct)'];
 
       AHMS.UI.openModal({
         title: patient ? `Edit Patient — ${patient.fullName} (${patient.id})` : 'Register New Patient',
@@ -248,16 +425,24 @@ window.AHMS = window.AHMS || {};
         bodyHtml: `
           <form id="patient-reg-form">
             <div class="row g-3">
-              <div class="col-md-4">
-                <label class="form-label-ahms">Patient ID (Auto-Generated)</label>
+              <div class="col-md-3">
+                <label class="form-label-ahms">Patient ID (Auto)</label>
                 <input type="text" id="pf-id" class="form-control-ahms" value="${AHMS.UI.esc(autoId)}" readonly />
               </div>
               <div class="col-md-5">
                 <label class="form-label-ahms">Full Name <span class="req">*</span></label>
                 <input type="text" id="pf-name" class="form-control-ahms" value="${AHMS.UI.esc(patient?.fullName || '')}" placeholder="e.g. Vikramaditya Rao" required />
               </div>
-              <div class="col-md-3">
-                <label class="form-label-ahms">Registration Date</label>
+              <div class="col-md-2">
+                <label class="form-label-ahms">Care Type</label>
+                <select id="pf-type" class="form-select-ahms">
+                  <option value="OPD" ${!patient || patient?.patientType === 'OPD' ? 'selected' : ''}>OPD</option>
+                  <option value="IPD" ${patient?.patientType === 'IPD' ? 'selected' : ''}>IPD</option>
+                  <option value="Emergency" ${patient?.patientType === 'Emergency' ? 'selected' : ''}>Emergency</option>
+                </select>
+              </div>
+              <div class="col-md-2">
+                <label class="form-label-ahms">Reg Date</label>
                 <input type="date" id="pf-regdate" class="form-control-ahms" value="${AHMS.UI.esc(patient?.registrationDate || today)}" />
               </div>
 
@@ -295,6 +480,17 @@ window.AHMS = window.AHMS || {};
               </div>
 
               <div class="col-md-6">
+                <label class="form-label-ahms">Insurance / TPA Provider</label>
+                <select id="pf-ins" class="form-select-ahms">
+                  ${insurers.map((ins) => `<option value="${AHMS.UI.esc(ins)}" ${patient?.insuranceProvider === ins ? 'selected' : ''}>${AHMS.UI.esc(ins)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label-ahms">Policy / TPA Card Number</label>
+                <input type="text" id="pf-policy" class="form-control-ahms" value="${AHMS.UI.esc(patient?.insurancePolicyNo || '')}" placeholder="Optional insurance policy #" />
+              </div>
+
+              <div class="col-md-6">
                 <label class="form-label-ahms">Address</label>
                 <input type="text" id="pf-address" class="form-control-ahms" value="${AHMS.UI.esc(patient?.address || '')}" placeholder="Street, City, Pincode" />
               </div>
@@ -305,27 +501,27 @@ window.AHMS = window.AHMS || {};
 
               <div class="col-md-6">
                 <label class="form-label-ahms">Known Allergies</label>
-                <input type="text" id="pf-allergies" class="form-control-ahms" value="${AHMS.UI.esc(patient?.allergies || '')}" placeholder="e.g. Penicillin, Dust, Peanuts or None" />
+                <input type="text" id="pf-allergies" class="form-control-ahms" value="${AHMS.UI.esc(patient?.allergies || '')}" placeholder="e.g. Penicillin, Aspirin, Peanuts or None" />
               </div>
               <div class="col-md-6">
                 <label class="form-label-ahms">Existing Medical Conditions</label>
-                <input type="text" id="pf-conditions" class="form-control-ahms" value="${AHMS.UI.esc(patient?.conditions || '')}" placeholder="e.g. Diabetes, Hypertension, Acidity" />
+                <input type="text" id="pf-conditions" class="form-control-ahms" value="${AHMS.UI.esc(patient?.conditions || '')}" placeholder="e.g. Type 2 Diabetes, Hypertension, Asthma" />
               </div>
 
               <div class="col-md-6">
-                <label class="form-label-ahms">Previous Medical History</label>
+                <label class="form-label-ahms">Previous Medical / Surgical History</label>
                 <textarea id="pf-history" class="form-textarea-ahms" placeholder="Past surgeries, illnesses, hospitalizations...">${AHMS.UI.esc(patient?.medicalHistory || '')}</textarea>
               </div>
               <div class="col-md-6">
                 <label class="form-label-ahms">Current Medications</label>
-                <textarea id="pf-meds" class="form-textarea-ahms" placeholder="Ongoing Ayurvedic or Allopathic medicines...">${AHMS.UI.esc(patient?.currentMedications || '')}</textarea>
+                <textarea id="pf-meds" class="form-textarea-ahms" placeholder="Ongoing prescription or OTC medications...">${AHMS.UI.esc(patient?.currentMedications || '')}</textarea>
               </div>
             </div>
           </form>
         `,
         footerHtml: `
           <button class="btn-ahms btn-outline-ahms" onclick="AHMS.UI.closeModal()">Cancel</button>
-          <button class="btn-ahms btn-sage" id="pf-save-and-book"><i data-lucide="calendar-plus"></i> Save & Book Appointment</button>
+          <button class="btn-ahms btn-sage" id="pf-save-and-book"><i data-lucide="calendar-plus"></i> Save &amp; Book Appointment</button>
           <button class="btn-ahms btn-primary-ahms" id="pf-save-btn"><i data-lucide="save"></i> Save Patient</button>
         `
       });
@@ -361,6 +557,7 @@ window.AHMS = window.AHMS || {};
         const saved = AHMS.Data.savePatient({
           id: patient?.id || autoId,
           fullName,
+          patientType: document.getElementById('pf-type').value,
           gender: document.getElementById('pf-gender').value,
           dob,
           age: dob ? AHMS.Data.calculateAge(dob) : (Number(ageInp.value) || 30),
@@ -369,6 +566,8 @@ window.AHMS = window.AHMS || {};
           address: document.getElementById('pf-address').value.trim(),
           emergencyContact: document.getElementById('pf-emergency').value.trim(),
           bloodGroup: document.getElementById('pf-blood').value,
+          insuranceProvider: document.getElementById('pf-ins').value,
+          insurancePolicyNo: document.getElementById('pf-policy').value.trim(),
           allergies: document.getElementById('pf-allergies').value.trim() || 'None known',
           conditions: document.getElementById('pf-conditions').value.trim(),
           medicalHistory: document.getElementById('pf-history').value.trim(),
@@ -403,11 +602,15 @@ window.AHMS = window.AHMS || {};
               <div>
                 <h4 style="font-size:17px;color:var(--forest-800);">${AHMS.UI.esc(p.fullName)}</h4>
                 <div style="font-size:13px;color:var(--text-secondary);">
-                  ${p.id} | ${p.age} yrs, ${AHMS.UI.esc(p.gender)} | Blood: <strong>${AHMS.UI.esc(p.bloodGroup || 'N/A')}</strong> | Ph: ${AHMS.UI.esc(p.mobile)}
+                  ${p.id} | ${p.age} yrs, ${AHMS.UI.esc(p.gender)} | Blood: <strong>${AHMS.UI.esc(p.bloodGroup || 'N/A')}</strong> | Ph: ${AHMS.UI.esc(p.mobile)} | Insurance: <strong>${AHMS.UI.esc(p.insuranceProvider || 'Self-Pay')}</strong>
                 </div>
               </div>
-              <div>${AHMS.UI.statusBadge(p.workflowStatus)}</div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                ${AHMS.UI.triageBadge(p.triageLevel)}
+                ${AHMS.UI.statusBadge(p.workflowStatus)}
+              </div>
             </div>
+            <div style="margin-top:8px;">${AHMS.UI.renderVitalPills(p.vitalsHistory?.[0])}</div>
             <div style="margin-top:10px;">${AHMS.UI.renderWorkflowStepper(p.workflowStatus)}</div>
           </div>
 
@@ -415,7 +618,8 @@ window.AHMS = window.AHMS || {};
             <button class="ahms-tab-btn active" data-t="timeline">Timeline</button>
             <button class="ahms-tab-btn" data-t="consults">Consultations (${prof.consultations.length})</button>
             <button class="ahms-tab-btn" data-t="rxs">Prescriptions (${prof.prescriptions.length})</button>
-            <button class="ahms-tab-btn" data-t="labs">Lab Reports (${prof.labReports.length})</button>
+            <button class="ahms-tab-btn" data-t="labs">Diagnostics (${prof.labReports.length})</button>
+            <button class="ahms-tab-btn" data-t="ipd">IPD &amp; OT (${(prof.admissions || []).length + (prof.surgeries || []).length})</button>
             <button class="ahms-tab-btn" data-t="bills">Billing (${prof.invoices.length})</button>
           </div>
           <div id="pat-hist-body"></div>
@@ -430,8 +634,8 @@ window.AHMS = window.AHMS || {};
         } else if (t === 'consults') {
           body.innerHTML = prof.consultations.length === 0 ? '<div class="empty-state"><p>No consultations yet.</p></div>' : prof.consultations.map((c) => `
             <div class="ahms-card mb-2"><div class="ahms-card-body">
-              <div style="display:flex;justify-content:space-between;"><strong>${AHMS.UI.esc(c.diagnosis || 'Draft')}</strong><small>${AHMS.UI.formatDate(c.date)} — ${AHMS.UI.esc(AHMS.Data.getDoctorById(c.doctorId)?.name || '')}</small></div>
-              <div style="font-size:13px;color:var(--text-secondary);margin-top:4px;">Chief Complaint: ${AHMS.UI.esc(c.chiefComplaint)} | Prakriti: ${AHMS.UI.esc(c.prakriti || '—')}</div>
+              <div style="display:flex;justify-content:space-between;"><strong>${AHMS.UI.esc(c.diagnosis || 'Draft')} ${c.icdCode ? `(${AHMS.UI.esc(c.icdCode)})` : ''}</strong><small>${AHMS.UI.formatDate(c.date)} — ${AHMS.UI.esc(AHMS.Data.getDoctorById(c.doctorId)?.name || '')}</small></div>
+              <div style="font-size:13px;color:var(--text-secondary);margin-top:4px;">Chief Complaint: ${AHMS.UI.esc(c.chiefComplaint)} | Disposition: ${AHMS.UI.esc(c.disposition || 'OPD')}</div>
             </div></div>
           `).join('');
         } else if (t === 'rxs') {
@@ -447,15 +651,35 @@ window.AHMS = window.AHMS || {};
             </div></div>
           `).join('');
         } else if (t === 'labs') {
-          body.innerHTML = prof.labReports.length === 0 ? '<div class="empty-state"><p>No lab reports uploaded yet.</p></div>' : prof.labReports.map((rep) => `
+          body.innerHTML = prof.labReports.length === 0 ? '<div class="empty-state"><p>No diagnostic reports uploaded yet.</p></div>' : prof.labReports.map((rep) => `
             <div class="ahms-card mb-2"><div class="ahms-card-body">
               <div style="display:flex;justify-content:space-between;align-items:center;">
-                <strong>${AHMS.UI.esc(rep.testName)} (${rep.id})</strong>
+                <div><strong>${AHMS.UI.esc(rep.testName)} (${rep.id})</strong> ${AHMS.UI.statusBadge(rep.modality || 'Pathology')}</div>
                 <button class="btn-ahms btn-sm-ahms btn-sage" onclick="AHMS.UI.printLabReport('${rep.id}')">Print Report</button>
               </div>
               <div style="font-size:12.5px;color:var(--text-secondary);margin-top:4px;">${AHMS.UI.esc(rep.observations)}</div>
             </div></div>
           `).join('');
+        } else if (t === 'ipd') {
+          const adms = prof.admissions || [];
+          const surgs = prof.surgeries || [];
+          body.innerHTML = (!adms.length && !surgs.length) ? '<div class="empty-state"><p>No IPD admissions or OT procedures recorded.</p></div>' : `
+            ${adms.map((a) => `
+              <div class="ahms-card mb-2"><div class="ahms-card-body">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <strong>${a.id} — ${AHMS.UI.esc(a.ward)} (${AHMS.UI.esc(a.bedNumber)})</strong>
+                  <div style="display:flex;gap:6px;">${AHMS.UI.statusBadge(a.status)} <button class="btn-ahms btn-sm-ahms btn-sage" onclick="AHMS.UI.printDischargeSummary('${a.id}')">Summary</button></div>
+                </div>
+                <div style="font-size:12.5px;color:var(--text-secondary);margin-top:4px;">Admitted: ${AHMS.UI.formatDate(a.admittedAt)} · Dx: ${AHMS.UI.esc(a.provisionalDiagnosis)}</div>
+              </div></div>
+            `).join('')}
+            ${surgs.map((s) => `
+              <div class="ahms-card mb-2"><div class="ahms-card-body">
+                <div style="display:flex;justify-content:space-between;"><strong>OT ${s.id}: ${AHMS.UI.esc(s.procedureName)}</strong>${AHMS.UI.statusBadge(s.status)}</div>
+                <div style="font-size:12.5px;color:var(--text-secondary);margin-top:4px;">${AHMS.UI.esc(s.otRoom)} · ${AHMS.UI.formatDate(s.date)} ${s.time}</div>
+              </div></div>
+            `).join('')}
+          `;
         } else {
           body.innerHTML = prof.invoices.length === 0 ? '<div class="empty-state"><p>No invoices yet.</p></div>' : `
             <table class="ahms-table">
@@ -479,7 +703,7 @@ window.AHMS = window.AHMS || {};
     },
 
     /* ======================================================================
-       C. APPOINTMENT MANAGEMENT
+       C. APPOINTMENT MANAGEMENT WITH DOCTOR SLOT CHECKER
        ====================================================================== */
     renderAppointments(container) {
       const today = new Date().toISOString().split('T')[0];
@@ -487,8 +711,8 @@ window.AHMS = window.AHMS || {};
       container.innerHTML = `
         <div class="page-header">
           <div>
-            <h1 class="page-title">Appointment Management</h1>
-            <p class="page-subtitle">Schedule, reschedule, cancel appointments, and send waiting patients directly to doctors</p>
+            <h1 class="page-title">Appointments &amp; Doctor Slot Scheduling</h1>
+            <p class="page-subtitle">Schedule OPD/Follow-up slots with live doctor availability, generate tokens, and send waiting patients to doctors</p>
           </div>
           <div class="page-actions">
             <button class="btn-ahms btn-primary-ahms" id="btn-book-apt" data-tour="btn-book-apt"><i data-lucide="calendar-plus"></i> Book Appointment</button>
@@ -510,7 +734,7 @@ window.AHMS = window.AHMS || {};
           <div class="table-wrap">
             <table class="ahms-table">
               <thead>
-                <tr><th>Apt ID</th><th>Date & Time</th><th>Patient</th><th>Doctor & Department</th><th>Priority</th><th>Reason</th><th>Status</th><th>Actions</th></tr>
+                <tr><th>Token / ID</th><th>Date &amp; Time</th><th>Patient</th><th>Doctor &amp; Department</th><th>Priority</th><th>Reason</th><th>Status</th><th>Actions</th></tr>
               </thead>
               <tbody id="appointments-tbody"></tbody>
             </table>
@@ -537,15 +761,15 @@ window.AHMS = window.AHMS || {};
         tbody.innerHTML = list.map((a, idx) => {
           const pat = AHMS.Data.getPatientById(a.patientId);
           const doc = AHMS.Data.getDoctorById(a.doctorId);
-          const canSend = ['Waiting for Consultation', 'Registered'].includes(a.status);
+          const canSend = ['Waiting for Consultation', 'Registered', 'Triage / Vitals Recorded'].includes(a.status);
           return `
             <tr>
-              <td><code>${a.id}</code></td>
-              <td><strong>${AHMS.UI.formatDate(a.date)}</strong><br/><small style="color:var(--text-muted);">${AHMS.UI.esc(a.time)}</small></td>
+              <td><code>${AHMS.UI.esc(a.tokenNumber || a.id)}</code><br/><small style="color:var(--text-muted);">${a.id}</small></td>
+              <td><strong>${AHMS.UI.formatDate(a.date)}</strong><br/><small style="color:var(--text-muted);">${AHMS.UI.esc(a.time)} · ${AHMS.UI.esc(a.visitType || 'OPD')}</small></td>
               <td><strong>${AHMS.UI.esc(pat?.fullName || a.patientId)}</strong><br/><small style="color:var(--text-muted);">${a.patientId}</small></td>
               <td>${AHMS.UI.esc(doc?.name || a.doctorId)}<br/><small style="color:var(--text-muted);">${AHMS.UI.esc(a.department)}</small></td>
               <td>${AHMS.UI.priorityBadge(a.priority)}</td>
-              <td style="max-width:210px;"><small>${AHMS.UI.esc(a.reason)}</small></td>
+              <td style="max-width:200px;"><small>${AHMS.UI.esc(a.reason)}</small></td>
               <td>${AHMS.UI.statusBadge(a.status)}</td>
               <td>
                 <div style="display:flex;gap:5px;flex-wrap:wrap;">
@@ -594,21 +818,31 @@ window.AHMS = window.AHMS || {};
       container.querySelector('#btn-book-apt')?.addEventListener('click', () => this.openAppointmentModal(null, null, renderRows));
     },
 
-    openAppointmentModal(apt = null, preselectPatientId = null, onSaved = null) {
+    openAppointmentModal(apt = null, preselectPatientId = null, onSaved = null, options = {}) {
       const patients = AHMS.Data.getPatients();
       const doctors = AHMS.Data.getDoctors().filter((d) => d.status === 'Active');
       const depts = AHMS.Data.getSettings().departments || [];
       const today = new Date().toISOString().split('T')[0];
+      const lockPat = Boolean(apt || options.lockPatient);
 
       AHMS.UI.openModal({
-        title: apt ? `Reschedule Appointment — ${apt.id}` : 'Book New Appointment',
+        title: apt ? `Reschedule Appointment — ${apt.id}` : 'Book New Appointment & Select Slot',
         icon: 'calendar-plus',
+        size: 'modal-lg',
         bodyHtml: `
           <div class="row g-3">
-            <div class="col-12">
+            <div class="col-md-8">
               <label class="form-label-ahms">Select Patient <span class="req">*</span></label>
-              <select id="af-patient" class="form-select-ahms" ${apt ? 'disabled' : ''}>
+              <select id="af-patient" class="form-select-ahms" ${lockPat ? 'disabled' : ''}>
                 ${patients.map((p) => `<option value="${p.id}" ${(apt?.patientId || preselectPatientId) === p.id ? 'selected' : ''}>${AHMS.UI.esc(p.fullName)} (${p.id}) — ${AHMS.UI.esc(p.mobile)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label-ahms">Visit Type</label>
+              <select id="af-vtype" class="form-select-ahms">
+                <option value="OPD" ${!apt || apt?.visitType === 'OPD' ? 'selected' : ''}>OPD Consultation</option>
+                <option value="Follow-up" ${apt?.visitType === 'Follow-up' ? 'selected' : ''}>Follow-up</option>
+                <option value="Emergency" ${apt?.visitType === 'Emergency' ? 'selected' : ''}>Emergency</option>
               </select>
             </div>
             <div class="col-md-6">
@@ -618,9 +852,9 @@ window.AHMS = window.AHMS || {};
               </select>
             </div>
             <div class="col-md-6">
-              <label class="form-label-ahms">Select Doctor <span class="req">*</span></label>
+              <label class="form-label-ahms">Select Consultant <span class="req">*</span></label>
               <select id="af-doctor" class="form-select-ahms">
-                ${doctors.map((d) => `<option value="${d.id}" ${apt?.doctorId === d.id ? 'selected' : ''}>${AHMS.UI.esc(d.name)} (${AHMS.UI.esc(d.specialization)}) — ₹${d.consultationFee}</option>`).join('')}
+                ${doctors.map((d) => `<option value="${d.id}" ${apt?.doctorId === d.id ? 'selected' : ''}>${AHMS.UI.esc(d.name)} (${AHMS.UI.esc(d.specialization)}) — ₹${d.consultationFee}${d.availability === 'On Leave' ? ' [ON LEAVE]' : ''}</option>`).join('')}
               </select>
             </div>
             <div class="col-md-4">
@@ -628,7 +862,7 @@ window.AHMS = window.AHMS || {};
               <input type="date" id="af-date" class="form-control-ahms" value="${AHMS.UI.esc(apt?.date || today)}" required />
             </div>
             <div class="col-md-4">
-              <label class="form-label-ahms">Time <span class="req">*</span></label>
+              <label class="form-label-ahms">Selected Time <span class="req">*</span></label>
               <input type="time" id="af-time" class="form-control-ahms" value="${AHMS.UI.esc(apt?.time || '10:30')}" required />
             </div>
             <div class="col-md-4">
@@ -640,6 +874,10 @@ window.AHMS = window.AHMS || {};
               </select>
             </div>
             <div class="col-12">
+              <label class="form-label-ahms">Live Doctor Slot Availability</label>
+              <div id="af-slots-box"></div>
+            </div>
+            <div class="col-12">
               <label class="form-label-ahms">Reason for Visit <span class="req">*</span></label>
               <textarea id="af-reason" class="form-textarea-ahms" placeholder="Chief symptoms or consultation purpose...">${AHMS.UI.esc(apt?.reason || '')}</textarea>
             </div>
@@ -647,17 +885,49 @@ window.AHMS = window.AHMS || {};
         `,
         footerHtml: `
           <button class="btn-ahms btn-outline-ahms" onclick="AHMS.UI.closeModal()">Cancel</button>
-          ${!apt ? `<button class="btn-ahms btn-sage" id="af-save-send"><i data-lucide="send"></i> Book & Send to Doctor</button>` : ''}
+          ${!apt && !options.hideSendToDoctor ? `<button class="btn-ahms btn-sage" id="af-save-send"><i data-lucide="send"></i> Book &amp; Send to Doctor</button>` : ''}
           <button class="btn-ahms btn-primary-ahms" id="af-save"><i data-lucide="check"></i> Save Appointment</button>
         `
       });
 
       const docSel = document.getElementById('af-doctor');
       const deptSel = document.getElementById('af-dept');
+      const dateInp = document.getElementById('af-date');
+      const timeInp = document.getElementById('af-time');
+      const slotsBox = document.getElementById('af-slots-box');
+
+      const refreshSlots = () => {
+        const res = AHMS.Data.getDoctorSlotsForDate(docSel.value, dateInp.value, apt?.id || null);
+        if (!res.available) {
+          slotsBox.innerHTML = `<div class="form-warning" style="margin:0;"><i data-lucide="alert-triangle" style="width:14px;height:14px;"></i> ${AHMS.UI.esc(res.reason)}</div>`;
+          AHMS.UI.refreshIcons();
+          return;
+        }
+        slotsBox.innerHTML = `
+          <div class="slot-grid">
+            ${res.slots.map((sl) => `
+              <button type="button" class="slot-btn ${sl.booked ? 'booked' : ''} ${timeInp.value === sl.time ? 'selected' : ''}" data-time="${sl.time}" ${sl.booked ? 'disabled title="Already booked"' : ''}>
+                ${sl.time}
+              </button>
+            `).join('')}
+          </div>
+        `;
+        slotsBox.querySelectorAll('.slot-btn:not(:disabled)').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            timeInp.value = btn.dataset.time;
+            refreshSlots();
+          });
+        });
+      };
+
       docSel?.addEventListener('change', () => {
         const d = AHMS.Data.getDoctorById(docSel.value);
         if (d && deptSel) deptSel.value = d.department;
+        refreshSlots();
       });
+      dateInp?.addEventListener('change', refreshSlots);
+      timeInp?.addEventListener('input', refreshSlots);
+      refreshSlots();
 
       const commit = (autoSend = false) => {
         const reason = document.getElementById('af-reason').value.trim();
@@ -667,11 +937,12 @@ window.AHMS = window.AHMS || {};
         }
         const saved = AHMS.Data.saveAppointment({
           id: apt?.id,
-          patientId: apt ? apt.patientId : document.getElementById('af-patient').value,
+          patientId: apt ? apt.patientId : (preselectPatientId && options.lockPatient ? preselectPatientId : document.getElementById('af-patient').value),
           doctorId: docSel.value,
           department: deptSel.value,
-          date: document.getElementById('af-date').value,
-          time: document.getElementById('af-time').value,
+          date: dateInp.value,
+          time: timeInp.value,
+          visitType: document.getElementById('af-vtype').value,
           priority: document.getElementById('af-priority').value,
           reason
         });
@@ -680,8 +951,8 @@ window.AHMS = window.AHMS || {};
         }
         AHMS.UI.closeModal();
         AHMS.UI.showToast(
-          autoSend ? 'Booked & Sent to Doctor' : 'Appointment Saved',
-          `${saved.id} scheduled${autoSend ? ' and pushed to Doctor Queue' : ''}.`,
+          autoSend ? 'Booked & Sent to Doctor' : 'Appointment Scheduled',
+          `${saved.id} (${saved.tokenNumber}) scheduled${autoSend ? ' and pushed to Doctor Queue' : ''}.`,
           'success'
         );
         if (onSaved) onSaved(saved);
@@ -692,7 +963,7 @@ window.AHMS = window.AHMS || {};
     },
 
     /* ======================================================================
-       D. PATIENT QUEUE MANAGEMENT (ALL 12 WORKFLOW STAGES)
+       D. PATIENT QUEUE MANAGEMENT (COMPLETE HOSPITAL WORKFLOW)
        ====================================================================== */
     renderQueue(container) {
       const patients = AHMS.Data.getPatients();
@@ -701,8 +972,8 @@ window.AHMS = window.AHMS || {};
       container.innerHTML = `
         <div class="page-header">
           <div>
-            <h1 class="page-title">Live Patient Queue & 12-Stage Workflow</h1>
-            <p class="page-subtitle">Track every patient from Registration through Consultation, Lab, Pharmacy & Payment Completion</p>
+            <h1 class="page-title">Live Patient Queue &amp; Hospital Workflow</h1>
+            <p class="page-subtitle">Track every patient across Registration, Triage Vitals, Consultation, Diagnostics, Pharmacy, IPD &amp; Discharge Billing</p>
           </div>
           <div class="page-actions">
             <button class="btn-ahms btn-primary-ahms" id="q-book-btn"><i data-lucide="calendar-plus"></i> New Appointment</button>
@@ -711,7 +982,7 @@ window.AHMS = window.AHMS || {};
 
         <div class="ahms-card mb-3">
           <div class="ahms-card-body" style="padding:12px 16px;">
-            <div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;">Hospital 12-Step Patient Journey Legend</div>
+            <div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;">Multi-Specialty Patient Journey Stages</div>
             ${AHMS.UI.renderWorkflowStepper('Sent to Doctor')}
           </div>
         </div>
@@ -720,15 +991,15 @@ window.AHMS = window.AHMS || {};
           ${patients.map((p) => {
             const latestApt = apts.find((a) => a.patientId === p.id && a.status !== 'Cancelled');
             const doc = latestApt ? AHMS.Data.getDoctorById(latestApt.doctorId) : null;
-            const canSend = latestApt && ['Waiting for Consultation', 'Registered'].includes(latestApt.status);
+            const canSend = latestApt && ['Waiting for Consultation', 'Registered', 'Triage / Vitals Recorded'].includes(latestApt.status);
             return `
-              <div class="queue-card ${latestApt?.priority === 'Urgent' ? 'urgent' : ''}">
+              <div class="queue-card ${latestApt?.priority === 'Urgent' || p.triageLevel === 'Red' ? 'urgent' : ''}">
                 <div class="queue-card-top">
                   <div class="patient-chip">
                     <div class="patient-avatar">${AHMS.UI.initials(p.fullName)}</div>
                     <div>
                       <strong style="font-size:14.5px;">${AHMS.UI.esc(p.fullName)}</strong>
-                      <div style="font-size:12px;color:var(--text-muted);">${p.id} · ${p.age}y ${AHMS.UI.esc(p.gender)}</div>
+                      <div style="font-size:12px;color:var(--text-muted);">${p.id} · ${p.age}y ${AHMS.UI.esc(p.gender)} · ${AHMS.UI.esc(p.patientType || 'OPD')}</div>
                     </div>
                   </div>
                   ${AHMS.UI.statusBadge(p.workflowStatus)}
@@ -740,8 +1011,8 @@ window.AHMS = window.AHMS || {};
                     <strong>${AHMS.UI.esc(doc ? doc.name : 'Not Assigned')}</strong>
                   </div>
                   <div class="queue-meta-item">
-                    <span>Appointment</span>
-                    <strong>${latestApt ? `${AHMS.UI.formatDate(latestApt.date)} ${latestApt.time}` : 'Walk-in'}</strong>
+                    <span>Appointment / Token</span>
+                    <strong>${latestApt ? `${AHMS.UI.esc(latestApt.tokenNumber || '')} · ${AHMS.UI.formatDate(latestApt.date)} ${latestApt.time}` : 'Walk-in'}</strong>
                   </div>
                 </div>
 

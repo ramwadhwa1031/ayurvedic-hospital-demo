@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PrakritiCare AHMS — Authentication, Roles, Permissions & Login Screen
+   ApexCare HMS — Authentication, Roles, Navigation & Login Screen
    ========================================================================== */
 
 window.AHMS = window.AHMS || {};
@@ -7,60 +7,74 @@ window.AHMS = window.AHMS || {};
 (function (AHMS) {
   'use strict';
 
-  const SESSION_KEY = 'ahms_current_session';
+  const SESSION_KEY = 'hms_current_session';
 
   const ROLE_NAV = {
     admin: [
       { section: 'Overview' },
-      { id: 'admin-dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
+      { id: 'admin-dashboard', label: 'Executive Dashboard', icon: 'layout-dashboard' },
       { section: 'Hospital Operations' },
       { id: 'admin-doctors', label: 'Doctor Management', icon: 'stethoscope' },
-      { id: 'admin-employees', label: 'Employee Management', icon: 'users' },
+      { id: 'admin-employees', label: 'Staff & Nurses', icon: 'users' },
       { id: 'admin-patients', label: 'All Patients', icon: 'user-round' },
-      { id: 'admin-billing', label: 'Billing & Finance', icon: 'receipt' },
+      { id: 'admin-ipd', label: 'Wards, Beds & IPD', icon: 'bed-double', badgeKey: 'ipdActive' },
+      { id: 'admin-ot', label: 'OT & Surgeries', icon: 'heart-handshake', badgeKey: 'otScheduled' },
+      { id: 'admin-billing', label: 'Billing & TPA Finance', icon: 'receipt', badgeKey: 'pendingBills' },
       { section: 'Configuration & Insights' },
-      { id: 'admin-master', label: 'Master Data', icon: 'database' },
+      { id: 'admin-master', label: 'Master Catalogues', icon: 'database' },
       { id: 'admin-hospital', label: 'Hospital Settings', icon: 'building-2' },
       { id: 'admin-reports', label: 'Reports & Analytics', icon: 'bar-chart-3' },
       { id: 'admin-logs', label: 'Activity Logs', icon: 'activity' }
     ],
     receptionist: [
-      { section: 'Front Desk' },
-      { id: 'rec-dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
-      { id: 'rec-patients', label: 'Patients', icon: 'users' },
-      { id: 'rec-appointments', label: 'Appointments', icon: 'calendar-clock' },
+      { section: 'Front Desk & ER' },
+      { id: 'rec-dashboard', label: 'Front Desk Dashboard', icon: 'layout-dashboard' },
+      { id: 'rec-patients', label: 'Patients Directory', icon: 'users' },
+      { id: 'rec-emergency', label: 'Emergency / ER Intake', icon: 'siren', badgeKey: 'erActive' },
+      { id: 'rec-appointments', label: 'Appointments & Slots', icon: 'calendar-clock' },
       { id: 'rec-queue', label: 'Patient Queue', icon: 'list-ordered', badgeKey: 'recQueue' },
-      { section: 'Accounts' },
-      { id: 'rec-billing', label: 'Billing & Invoices', icon: 'receipt', badgeKey: 'pendingBills' }
+      { section: 'In-Patient & Accounts' },
+      { id: 'rec-ipd', label: 'IPD Admissions & Beds', icon: 'bed-double', badgeKey: 'ipdActive' },
+      { id: 'rec-billing', label: 'Billing, TPA & Invoices', icon: 'receipt', badgeKey: 'pendingBills' }
+    ],
+    nurse: [
+      { section: 'Nursing Station' },
+      { id: 'nurse-dashboard', label: 'Nursing Dashboard', icon: 'layout-dashboard' },
+      { id: 'nurse-triage', label: 'OPD & ER Vitals Triage', icon: 'thermometer', badgeKey: 'triageWaiting' },
+      { id: 'nurse-ipd', label: 'IPD Wards, Beds & MAR', icon: 'bed-double', badgeKey: 'ipdActive' },
+      { id: 'nurse-ot', label: 'OT Pre-Op Checklists', icon: 'clipboard-check', badgeKey: 'otScheduled' }
     ],
     doctor: [
       { section: 'Clinical Care' },
       { id: 'doc-dashboard', label: 'Doctor Dashboard', icon: 'layout-dashboard' },
-      { id: 'doc-queue', label: 'Patient Queue', icon: 'clipboard-list', badgeKey: 'docWaiting' },
+      { id: 'doc-queue', label: 'OPD / ER Queue', icon: 'clipboard-list', badgeKey: 'docWaiting' },
+      { id: 'doc-ipd', label: 'IPD Rounds & Discharge', icon: 'bed-double', badgeKey: 'ipdActive' },
+      { id: 'doc-ot', label: 'OT & Surgeries', icon: 'heart-handshake', badgeKey: 'otScheduled' },
       { id: 'doc-consultations', label: 'Consultations', icon: 'stethoscope' },
-      { id: 'doc-lab-reports', label: 'Lab Reports', icon: 'flask-conical', badgeKey: 'docLabReady' },
+      { id: 'doc-lab-reports', label: 'Diagnostic Reports', icon: 'flask-conical', badgeKey: 'docLabReady' },
       { id: 'doc-prescriptions', label: 'Prescriptions', icon: 'pill' }
     ],
     lab: [
-      { section: 'Diagnostics' },
-      { id: 'lab-dashboard', label: 'Lab Dashboard', icon: 'layout-dashboard' },
-      { id: 'lab-queue', label: 'Test Requests Queue', icon: 'flask-conical', badgeKey: 'labPending' },
+      { section: 'Diagnostics Center' },
+      { id: 'lab-dashboard', label: 'Diagnostics Dashboard', icon: 'layout-dashboard' },
+      { id: 'lab-queue', label: 'Lab & Radiology Queue', icon: 'flask-conical', badgeKey: 'labPending' },
       { id: 'lab-reports', label: 'Published Reports', icon: 'file-check-2' }
     ],
     pharmacy: [
-      { section: 'Medical Department' },
+      { section: 'Central Pharmacy' },
       { id: 'ph-dashboard', label: 'Pharmacy Dashboard', icon: 'layout-dashboard' },
       { id: 'ph-prescriptions', label: 'Prescription Queue', icon: 'clipboard-check', badgeKey: 'phPending' },
-      { id: 'ph-inventory', label: 'Inventory Management', icon: 'package', badgeKey: 'phLowStock' },
+      { id: 'ph-inventory', label: 'Inventory & Batches', icon: 'package', badgeKey: 'phLowStock' },
       { id: 'ph-movements', label: 'Stock Movements', icon: 'arrow-left-right' }
     ],
     patient: [
       { section: 'My Health Portal' },
       { id: 'pat-dashboard', label: 'My Overview', icon: 'heart-pulse' },
-      { id: 'pat-appointments', label: 'Appointments', icon: 'calendar' },
+      { id: 'pat-appointments', label: 'Appointments & Booking', icon: 'calendar' },
       { id: 'pat-consultations', label: 'Consultations', icon: 'stethoscope' },
       { id: 'pat-prescriptions', label: 'Prescriptions & Meds', icon: 'pill' },
-      { id: 'pat-lab-reports', label: 'Lab Tests & Reports', icon: 'flask-conical' },
+      { id: 'pat-lab-reports', label: 'Lab & Radiology Reports', icon: 'flask-conical' },
+      { id: 'pat-ipd', label: 'IPD & Discharge Summaries', icon: 'bed-double' },
       { id: 'pat-billing', label: 'Invoices & Payments', icon: 'receipt' }
     ]
   };
@@ -68,6 +82,7 @@ window.AHMS = window.AHMS || {};
   const DEFAULT_ROUTE = {
     admin: 'admin-dashboard',
     receptionist: 'rec-dashboard',
+    nurse: 'nurse-dashboard',
     doctor: 'doc-dashboard',
     lab: 'lab-dashboard',
     pharmacy: 'ph-dashboard',
@@ -149,39 +164,41 @@ window.AHMS = window.AHMS || {};
       root.classList.remove('hidden');
 
       const demoAccounts = [
-        { role: 'Super Admin', user: 'admin', pass: 'admin123', desc: 'Full hospital control' },
-        { role: 'Receptionist', user: 'reception', pass: 'reception123', desc: 'Registration, queue, billing' },
-        { role: 'Doctor', user: 'doctor', pass: 'doctor123', desc: 'Consultations, Rx, Lab orders' },
-        { role: 'Lab Technician', user: 'lab', pass: 'lab123', desc: 'Samples & diagnostic reports' },
-        { role: 'Pharmacist', user: 'pharmacy', pass: 'pharmacy123', desc: 'Dispensing & inventory' },
-        { role: 'Patient Portal', user: 'patient', pass: 'patient123', desc: 'Records, reports & bills' }
+        { role: 'Super Admin', user: 'admin', pass: 'admin123' },
+        { role: 'Receptionist', user: 'reception', pass: 'reception123' },
+        { role: 'Nurse (Triage & IPD)', user: 'nurse', pass: 'nurse123' },
+        { role: 'Doctor / Specialist', user: 'doctor', pass: 'doctor123' },
+        { role: 'Diagnostics (Lab/Rad)', user: 'lab', pass: 'lab123' },
+        { role: 'Pharmacist', user: 'pharmacy', pass: 'pharmacy123' },
+        { role: 'Patient Portal', user: 'patient', pass: 'patient123' }
       ];
 
       root.innerHTML = `
         <div class="login-brand-pane">
           <div class="login-logo-row">
-            <img src="assets/images/logo.svg" alt="PrakritiCare Logo" />
+            <img src="assets/images/logo.svg" alt="HMS Logo" />
             <div>
-              <div class="login-brand-name">${AHMS.UI.esc(settings.hospitalName || 'PrakritiCare Ayurvedic Hospital')}</div>
-              <div class="login-brand-tag">${AHMS.UI.esc(settings.tagline || 'Holistic Ayurveda & Integrated Clinical Care')}</div>
+              <div class="login-brand-name">${AHMS.UI.esc(settings.hospitalName || 'ApexCare Multi-Specialty Hospital')}</div>
+              <div class="login-brand-tag">${AHMS.UI.esc(settings.tagline || 'Integrated Multi-Specialty Clinical & Hospital Care')}</div>
             </div>
           </div>
 
           <div class="login-hero">
             <div class="login-hero-badge">
               <i data-lucide="sparkles" style="width:14px;height:14px;"></i>
-              Interactive Hospital Management Prototype
+              Multi-Specialty Hospital Management Prototype
             </div>
-            <h1>Connected Ayurvedic Care Across Every Department</h1>
+            <h1>Connected Care Across Every Hospital Department</h1>
             <p>
-              Experience a live, end-to-end clinical workflow — from patient registration and Prakriti-based consultation
-              to diagnostics, Ayurvedic pharmacy dispensing, and GST billing — all running locally in your browser.
+              Experience a complete end-to-end hospital workflow — from OPD &amp; Emergency triage, doctor slot scheduling,
+              SOAP consultations with ICD-10 diagnosis, IPD wards &amp; bed management, OT surgery scheduling,
+              Pathology/Radiology diagnostics, and central pharmacy to TPA/Insurance GST billing.
             </p>
             <div class="login-feature-list">
-              <div class="login-feature-item"><i data-lucide="check-circle-2"></i> 6 Role-Based Portals</div>
-              <div class="login-feature-item"><i data-lucide="check-circle-2"></i> Live 12-Stage Patient Queue</div>
-              <div class="login-feature-item"><i data-lucide="check-circle-2"></i> Auto-Synced Lab & Pharmacy</div>
-              <div class="login-feature-item"><i data-lucide="check-circle-2"></i> Interactive Guided Tours</div>
+              <div class="login-feature-item"><i data-lucide="check-circle-2"></i> 7 Role-Based Portals</div>
+              <div class="login-feature-item"><i data-lucide="check-circle-2"></i> IPD Wards, ICU &amp; Bed Matrix</div>
+              <div class="login-feature-item"><i data-lucide="check-circle-2"></i> Emergency Triage &amp; OT</div>
+              <div class="login-feature-item"><i data-lucide="check-circle-2"></i> Lab, Radiology &amp; TPA Billing</div>
             </div>
           </div>
 
@@ -193,13 +210,13 @@ window.AHMS = window.AHMS || {};
 
         <div class="login-form-pane">
           <div class="login-card">
-            <h2>Sign in to AHMS</h2>
-            <p class="login-sub">Enter credentials or click a demo role card below to autofill & explore.</p>
+            <h2>Sign in to Hospital HMS</h2>
+            <p class="login-sub">Enter credentials or click any role card below to quick-sign in &amp; explore.</p>
 
             <form id="ahms-login-form" autocomplete="off">
               <div class="mb-3">
                 <label class="form-label-ahms" for="login-username">Username <span class="req">*</span></label>
-                <input type="text" id="login-username" class="form-control-ahms" placeholder="e.g. reception, doctor, admin" value="reception" required />
+                <input type="text" id="login-username" class="form-control-ahms" placeholder="e.g. reception, nurse, doctor, admin" value="reception" required />
               </div>
               <div class="mb-3">
                 <label class="form-label-ahms" for="login-password">Password <span class="req">*</span></label>

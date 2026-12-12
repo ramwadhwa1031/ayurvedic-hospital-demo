@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PrakritiCare AHMS — Notifications & Activity Log Module
+   ApexCare HMS — Notifications & Activity Log Module
    ========================================================================== */
 
 window.AHMS = window.AHMS || {};
@@ -94,8 +94,9 @@ window.AHMS = window.AHMS || {};
                 <option value="">All Roles</option>
                 <option value="admin">Admin</option>
                 <option value="receptionist">Receptionist</option>
+                <option value="nurse">Nurse / IPD</option>
                 <option value="doctor">Doctor</option>
-                <option value="lab">Lab Technician</option>
+                <option value="lab">Diagnostics (Lab/Rad)</option>
                 <option value="pharmacy">Pharmacist</option>
                 <option value="patient">Patient</option>
               </select>
@@ -140,7 +141,7 @@ window.AHMS = window.AHMS || {};
       container.querySelector('#log-role-filter')?.addEventListener('change', (e) => renderRows(e.target.value));
       container.querySelector('#btn-export-logs-csv')?.addEventListener('click', () => {
         AHMS.UI.exportCSV(
-          'ahms-activity-logs.csv',
+          'hms-activity-logs.csv',
           ['Timestamp', 'User', 'Role', 'Action', 'Record ID'],
           logs.map((l) => [l.timestamp, l.user, l.role, l.action, l.recordId])
         );

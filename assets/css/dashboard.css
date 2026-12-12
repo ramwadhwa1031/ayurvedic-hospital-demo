@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PrakritiCare AHMS — Dashboard Shell, Navigation, Widgets & Guided Tour
+   ApexCare HMS — Dashboard Shell, Navigation, Wards, Slots & Guided Tour
    ========================================================================== */
 
 .app-shell {
@@ -50,7 +50,7 @@
   height: 12px;
 }
 .demo-banner-text {
-  color: #B9D4C5;
+  color: #BAE6FD;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -63,7 +63,7 @@
   flex-shrink: 0;
 }
 .demo-switch-label {
-  color: #B9D4C5;
+  color: #BAE6FD;
   font-size: 12px;
   font-weight: 500;
 }
@@ -461,7 +461,7 @@
   border-radius: 8px;
   border: 1px solid var(--beige-300);
   background: var(--beige-50);
-  color: #6E5329;
+  color: #0F766E;
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
@@ -709,7 +709,7 @@
   height: 20px;
 }
 .kpi-icon.sage    { background: var(--sage-100);   color: var(--forest-700); }
-.kpi-icon.beige   { background: var(--beige-100);  color: #7D5E2F; }
+.kpi-icon.beige   { background: var(--beige-100);  color: #0F766E; }
 .kpi-icon.info    { background: var(--info-bg);    color: var(--info-text); }
 .kpi-icon.warning { background: var(--warning-bg); color: var(--warning-text); }
 .kpi-icon.danger  { background: var(--danger-bg);  color: var(--danger-text); }
@@ -894,20 +894,125 @@
   padding: 12px 14px;
 }
 
-/* Ayurvedic Prakriti Pills */
-.prakriti-bar {
+/* Clinical Tags & Triage Pills */
+.clinical-bar {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
 }
-.dosha-chip {
+.clinical-chip {
   padding: 4px 10px;
   border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
   background: var(--beige-100);
-  color: #5C4420;
+  color: #0F766E;
   border: 1px solid var(--beige-300);
+}
+
+.triage-badge-red {
+  background: #FEE2E2;
+  color: #991B1B;
+  border: 1px solid #FCA5A5;
+}
+.triage-badge-yellow {
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FCD34D;
+}
+.triage-badge-green {
+  background: #DCFCE7;
+  color: #166534;
+  border: 1px solid #86EFAC;
+}
+
+/* Ward & Bed Matrix */
+.ward-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+}
+.bed-card {
+  background: var(--white);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.bed-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+.bed-card.bed-available {
+  border-color: #86EFAC;
+  background: #F0FDF4;
+}
+.bed-card.bed-occupied {
+  border-color: var(--sage-200);
+  background: var(--sage-50);
+}
+.bed-card.bed-cleaning {
+  border-color: #FCD34D;
+  background: #FFFBEB;
+}
+.bed-card.bed-maintenance {
+  border-color: #CBD5E1;
+  background: #F8FAFC;
+}
+
+/* Doctor Time Slots Grid */
+.slot-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.slot-btn {
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--border-strong);
+  background: var(--white);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.slot-btn:hover:not(:disabled) {
+  border-color: var(--forest-600);
+  background: var(--sage-50);
+}
+.slot-btn.selected {
+  background: var(--forest-800);
+  color: var(--white);
+  border-color: var(--forest-800);
+}
+.slot-btn.booked,
+.slot-btn:disabled {
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  text-decoration: line-through;
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+/* Vital Sign Alert Chips */
+.vital-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--surface-alt);
+  color: var(--text-primary);
+}
+.vital-pill.abnormal {
+  background: var(--danger-bg);
+  color: var(--danger-text);
 }
 
 /* Chart Container */
@@ -935,22 +1040,22 @@
 .tour-spotlight {
   position: fixed;
   border-radius: 12px;
-  box-shadow: 0 0 0 9999px rgba(15, 31, 24, 0.58), 0 0 0 3px #52B788, 0 0 22px rgba(82, 183, 136, 0.65);
+  box-shadow: 0 0 0 9999px rgba(8, 47, 73, 0.58), 0 0 0 3px #06B6D4, 0 0 22px rgba(6, 182, 212, 0.65);
   pointer-events: none;
   z-index: 2005;
   transition: all 0.25s ease;
   animation: tourPulse 1.8s infinite;
 }
 @keyframes tourPulse {
-  0%, 100% { box-shadow: 0 0 0 9999px rgba(15, 31, 24, 0.58), 0 0 0 3px #52B788, 0 0 12px rgba(82, 183, 136, 0.5); }
-  50%      { box-shadow: 0 0 0 9999px rgba(15, 31, 24, 0.58), 0 0 0 6px #95D5B2, 0 0 26px rgba(149, 213, 178, 0.9); }
+  0%, 100% { box-shadow: 0 0 0 9999px rgba(8, 47, 73, 0.58), 0 0 0 3px #06B6D4, 0 0 12px rgba(6, 182, 212, 0.5); }
+  50%      { box-shadow: 0 0 0 9999px rgba(8, 47, 73, 0.58), 0 0 0 6px #7DD3FC, 0 0 26px rgba(125, 211, 252, 0.9); }
 }
 
 .tour-pointer-arrow {
   position: fixed;
   z-index: 2012;
   pointer-events: none;
-  color: #E9DFCE;
+  color: #CCFBF1;
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
   animation: arrowBounce 1s ease-in-out infinite;
 }
