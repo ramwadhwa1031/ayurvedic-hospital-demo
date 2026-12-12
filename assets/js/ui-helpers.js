@@ -248,6 +248,7 @@ window.AHMS = window.AHMS || {};
       </div>
     `;
     root.classList.remove('hidden');
+    enhanceMobileTables(root);
     refreshIcons();
 
     const closeBtn = root.querySelector('#modal-close-btn');
@@ -281,6 +282,48 @@ window.AHMS = window.AHMS || {};
       closeModal();
       onConfirm();
     });
+  }
+
+  let _enhancingTables = false;
+
+  function enhanceMobileTables(scopeEl = document) {
+    if (_enhancingTables || !scopeEl || typeof scopeEl.querySelectorAll !== 'function') return;
+    _enhancingTables = true;
+    try {
+      const SKIP_TBODY_IDS = new Set([
+        'inv-items-tbody',
+        'lr-params-tbody',
+        'disp-items-tbody',
+        'rx-builder-tbody',
+        'otc-tbody'
+      ]);
+      scopeEl.querySelectorAll('table.ahms-table').forEach((table) => {
+        if (table.classList.contains('keep-table-scroll')) return;
+        const tbody = table.querySelector('tbody');
+        if (!tbody || (tbody.id && SKIP_TBODY_IDS.has(tbody.id))) return;
+        const headers = Array.from(table.querySelectorAll('thead th')).map((th) => (th.textContent || '').trim());
+        if (!headers.length) return;
+        if (!table.classList.contains('mobile-stack')) {
+          table.classList.add('mobile-stack');
+        }
+        tbody.querySelectorAll('tr').forEach((tr) => {
+          const cells = Array.from(tr.children || []);
+          if (cells.length === 1 && (cells[0].hasAttribute('colspan') || cells[0].querySelector('.empty-state'))) {
+            tr.classList.add('mobile-empty-row');
+            return;
+          }
+          tr.classList.remove('mobile-empty-row');
+          cells.forEach((td, i) => {
+            const label = headers[i] || '';
+            if (label && td.getAttribute('data-label') !== label) {
+              td.setAttribute('data-label', label);
+            }
+          });
+        });
+      });
+    } finally {
+      _enhancingTables = false;
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -669,6 +712,7 @@ window.AHMS = window.AHMS || {};
     waitingDuration,
     initials,
     refreshIcons,
+    enhanceMobileTables,
     statusBadge,
     priorityBadge,
     triageBadge,

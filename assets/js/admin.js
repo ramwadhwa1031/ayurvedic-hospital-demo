@@ -1095,8 +1095,8 @@ window.AHMS = window.AHMS || {};
           <div class="ahms-card">
             <div class="ahms-card-header">
               <div class="ahms-card-title"><i data-lucide="tags"></i> Pharmacy Medicine Categories</div>
-              <div style="display:flex;gap:8px;">
-                <input type="text" id="new-med-cat" class="form-control-ahms" placeholder="New category name..." style="width:220px;" />
+              <div style="display:flex;gap:8px;flex-wrap:wrap;width:100%;max-width:340px;">
+                <input type="text" id="new-med-cat" class="form-control-ahms" placeholder="New category name..." style="flex:1;min-width:150px;" />
                 <button class="btn-ahms btn-sm-ahms btn-primary-ahms" id="btn-add-med-cat"><i data-lucide="plus"></i> Add</button>
               </div>
             </div>

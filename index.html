@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B4A6F" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>ApexCare HMS — Multi-Specialty Hospital Management System</title>
   <link rel="icon" type="image/svg+xml" href="assets/images/logo.svg" />
 
@@ -108,6 +111,9 @@
           </div>
 
           <div class="topbar-right">
+            <button id="btn-mobile-search" class="icon-btn mobile-only" title="Search">
+              <i data-lucide="search"></i>
+            </button>
             <button id="btn-restart-tour" class="topbar-pill-btn" title="Restart Guided Tour for Current Role">
               <i data-lucide="map"></i>
               <span class="hide-sm">Tour</span>
@@ -137,10 +143,25 @@
           </div>
         </header>
 
+        <!-- MOBILE EXPANDABLE SEARCH BAR -->
+        <div id="mobile-search-bar" class="mobile-search-bar hidden">
+          <div class="global-search-box" id="mobile-search-container">
+            <i data-lucide="search" class="search-icon"></i>
+            <input type="text" id="mobile-search-input" placeholder="Search patients, IDs, doctors, beds, invoices..." autocomplete="off" />
+            <button type="button" id="btn-close-mobile-search" class="mobile-search-close" title="Close Search">
+              <i data-lucide="x"></i>
+            </button>
+            <div id="mobile-search-results" class="search-dropdown hidden"></div>
+          </div>
+        </div>
+
         <!-- DYNAMIC PAGE CONTENT -->
         <main id="main-content" class="main-content"></main>
       </div>
     </div>
+
+    <!-- MOBILE APP BOTTOM NAVIGATION BAR -->
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile Bottom Navigation"></nav>
   </div>
 
   <!-- SHARED MODAL CONTAINER -->

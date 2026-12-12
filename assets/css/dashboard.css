@@ -374,6 +374,10 @@
 .mobile-only {
   display: none;
 }
+.mobile-bottom-nav,
+.mobile-search-bar {
+  display: none;
+}
 
 .breadcrumb-nav {
   display: flex;

@@ -60,6 +60,50 @@ window.AHMS = window.AHMS || {};
     'pat-billing': ['Patient Portal', 'Invoices & Payments']
   };
 
+  const MOBILE_TABS = {
+    admin: [
+      { id: 'admin-dashboard', label: 'Home', icon: 'layout-dashboard' },
+      { id: 'admin-patients', label: 'Patients', icon: 'users' },
+      { id: 'admin-ipd', label: 'IPD Beds', icon: 'bed-double', badgeKey: 'ipdActive' },
+      { id: 'admin-billing', label: 'Billing', icon: 'receipt', badgeKey: 'pendingBills' }
+    ],
+    receptionist: [
+      { id: 'rec-dashboard', label: 'Home', icon: 'layout-dashboard' },
+      { id: 'rec-patients', label: 'Patients', icon: 'users' },
+      { id: 'rec-emergency', label: 'ER Intake', icon: 'siren', badgeKey: 'erActive' },
+      { id: 'rec-appointments', label: 'Slots', icon: 'calendar-clock' }
+    ],
+    nurse: [
+      { id: 'nurse-dashboard', label: 'Home', icon: 'layout-dashboard' },
+      { id: 'nurse-triage', label: 'Triage', icon: 'thermometer', badgeKey: 'triageWaiting' },
+      { id: 'nurse-ipd', label: 'Wards/MAR', icon: 'bed-double', badgeKey: 'ipdActive' },
+      { id: 'nurse-ot', label: 'OT Pre-Op', icon: 'clipboard-check', badgeKey: 'otScheduled' }
+    ],
+    doctor: [
+      { id: 'doc-dashboard', label: 'Home', icon: 'layout-dashboard' },
+      { id: 'doc-queue', label: 'Queue', icon: 'clipboard-list', badgeKey: 'docWaiting' },
+      { id: 'doc-ipd', label: 'IPD', icon: 'bed-double', badgeKey: 'ipdActive' },
+      { id: 'doc-lab-reports', label: 'Reports', icon: 'flask-conical', badgeKey: 'docLabReady' }
+    ],
+    lab: [
+      { id: 'lab-dashboard', label: 'Home', icon: 'layout-dashboard' },
+      { id: 'lab-queue', label: 'Queue', icon: 'flask-conical', badgeKey: 'labPending' },
+      { id: 'lab-reports', label: 'Reports', icon: 'file-check-2' }
+    ],
+    pharmacy: [
+      { id: 'ph-dashboard', label: 'Home', icon: 'layout-dashboard' },
+      { id: 'ph-prescriptions', label: 'Rx Queue', icon: 'clipboard-check', badgeKey: 'phPending' },
+      { id: 'ph-inventory', label: 'Stock', icon: 'package', badgeKey: 'phLowStock' },
+      { id: 'ph-movements', label: 'Ledger', icon: 'arrow-left-right' }
+    ],
+    patient: [
+      { id: 'pat-dashboard', label: 'Home', icon: 'heart-pulse' },
+      { id: 'pat-appointments', label: 'Book', icon: 'calendar' },
+      { id: 'pat-lab-reports', label: 'Reports', icon: 'flask-conical' },
+      { id: 'pat-billing', label: 'Bills', icon: 'receipt' }
+    ]
+  };
+
   const App = {
     currentRoute: '',
     shellBound: false,
@@ -117,6 +161,10 @@ window.AHMS = window.AHMS || {};
 
       const searchBox = document.getElementById('global-search-container');
       if (searchBox) searchBox.classList.toggle('hidden', user.role === 'patient');
+      const mobSearchBtn = document.getElementById('btn-mobile-search');
+      if (mobSearchBtn) mobSearchBtn.classList.toggle('hidden', user.role === 'patient');
+      const mobSearchBar = document.getElementById('mobile-search-bar');
+      if (mobSearchBar) mobSearchBar.classList.add('hidden');
 
       this.renderSidebar();
       this.renderProfileDropdown(user);
@@ -195,7 +243,50 @@ window.AHMS = window.AHMS || {};
         });
       });
 
+      this.renderMobileBottomNav(user, counts);
       AHMS.UI.refreshIcons();
+    },
+
+    renderMobileBottomNav(user, counts) {
+      const bar = document.getElementById('mobile-bottom-nav');
+      if (!bar || !user) return;
+      const tabs = MOBILE_TABS[user.role] || [];
+      const inPrimary = tabs.some((t) => t.id === this.currentRoute);
+
+      bar.innerHTML = tabs.map((t) => {
+        const badgeVal = t.badgeKey ? counts[t.badgeKey] : 0;
+        const active = this.currentRoute === t.id ? 'active' : '';
+        return `
+          <button type="button" class="mobile-nav-btn ${active}" data-route="${t.id}">
+            <i data-lucide="${t.icon}"></i>
+            <span>${AHMS.UI.esc(t.label)}</span>
+            ${badgeVal > 0 ? `<span class="mobile-nav-badge">${badgeVal > 99 ? '99+' : badgeVal}</span>` : ''}
+          </button>
+        `;
+      }).join('') + `
+        <button type="button" class="mobile-nav-btn ${!inPrimary ? 'active' : ''}" id="mobile-nav-more-btn">
+          <i data-lucide="menu"></i>
+          <span>Menu</span>
+        </button>
+      `;
+
+      bar.querySelectorAll('.mobile-nav-btn[data-route]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.navigate(btn.dataset.route);
+          this.closeMobileSidebar();
+        });
+      });
+      bar.querySelector('#mobile-nav-more-btn')?.addEventListener('click', () => {
+        const sb = document.getElementById('sidebar');
+        const bd = document.getElementById('sidebar-backdrop');
+        const isOpen = sb?.classList.contains('mobile-open');
+        if (isOpen) {
+          this.closeMobileSidebar();
+        } else {
+          sb?.classList.add('mobile-open');
+          bd?.classList.add('active');
+        }
+      });
     },
 
     navigate(route) {
@@ -210,6 +301,9 @@ window.AHMS = window.AHMS || {};
       if (!container) return;
 
       document.querySelectorAll('#sidebar-nav .sidebar-nav-item').forEach((el) => {
+        el.classList.toggle('active', el.dataset.route === route);
+      });
+      document.querySelectorAll('#mobile-bottom-nav .mobile-nav-btn[data-route]').forEach((el) => {
         el.classList.toggle('active', el.dataset.route === route);
       });
 
@@ -227,6 +321,7 @@ window.AHMS = window.AHMS || {};
       else if (route.startsWith('ph-')) AHMS.Pharmacy.renderRoute(route, container);
       else if (route.startsWith('pat-')) AHMS.PatientPortal.renderRoute(route, container);
 
+      AHMS.UI.enhanceMobileTables(container);
       window.scrollTo({ top: 0, behavior: 'instant' });
       AHMS.UI.refreshIcons();
     },
@@ -347,66 +442,102 @@ window.AHMS = window.AHMS || {};
         if (!e.target.closest('#notification-anchor')) notifPanel?.classList.add('hidden');
         if (!e.target.closest('#profile-anchor')) profPanel?.classList.add('hidden');
         if (!e.target.closest('#global-search-container')) document.getElementById('global-search-results')?.classList.add('hidden');
+        if (!e.target.closest('#mobile-search-container')) document.getElementById('mobile-search-results')?.classList.add('hidden');
       });
 
-      const searchInp = document.getElementById('global-search-input');
-      const searchDrop = document.getElementById('global-search-results');
-      searchInp?.addEventListener('input', () => {
-        const q = searchInp.value.trim().toLowerCase();
-        if (q.length < 2) {
-          searchDrop.classList.add('hidden');
-          return;
-        }
-        const results = [];
-        AHMS.Data.getPatients().forEach((p) => {
-          if (`${p.id} ${p.fullName} ${p.mobile}`.toLowerCase().includes(q)) {
-            results.push({ type: 'Patient', title: p.fullName, sub: `${p.id} · ${p.mobile}`, badge: p.workflowStatus, action: () => AHMS.Receptionist.openPatientHistoryModal(p.id) });
-          }
-        });
-        AHMS.Data.getDoctors().forEach((d) => {
-          if (`${d.id} ${d.name} ${d.specialization}`.toLowerCase().includes(q)) {
-            results.push({ type: 'Doctor', title: d.name, sub: d.specialization, badge: d.availability, action: () => AHMS.Admin.openDoctorProfile(d.id) });
-          }
-        });
-        AHMS.Data.getBeds().forEach((b) => {
-          if (`${b.bedNumber} ${b.ward}`.toLowerCase().includes(q)) {
-            results.push({
-              type: 'Bed',
-              title: `${b.bedNumber} (${b.ward})`,
-              sub: `₹${b.dailyRate}/day`,
-              badge: b.status,
-              action: () => b.currentAdmissionId ? AHMS.IPD.openAdmissionChartModal(b.currentAdmissionId) : AHMS.IPD.openAdmitModal(null, b.id)
-            });
-          }
-        });
-        AHMS.Data.getInvoices().forEach((inv) => {
-          if (`${inv.id} ${inv.patientId}`.toLowerCase().includes(q)) {
-            results.push({ type: 'Invoice', title: inv.id, sub: `Patient: ${inv.patientId} · ${AHMS.UI.formatCurrency(inv.total)}`, badge: inv.status, action: () => AHMS.Billing.openInvoiceDetailModal(inv.id) });
-          }
-        });
+      // Mobile Search Toggle
+      const mobSearchBar = document.getElementById('mobile-search-bar');
+      const mobSearchInp = document.getElementById('mobile-search-input');
+      document.getElementById('btn-mobile-search')?.addEventListener('click', () => {
+        if (!mobSearchBar) return;
+        const opening = mobSearchBar.classList.contains('hidden');
+        mobSearchBar.classList.toggle('hidden');
+        if (opening) setTimeout(() => mobSearchInp?.focus(), 60);
+      });
+      document.getElementById('btn-close-mobile-search')?.addEventListener('click', () => {
+        mobSearchBar?.classList.add('hidden');
+        if (mobSearchInp) mobSearchInp.value = '';
+        document.getElementById('mobile-search-results')?.classList.add('hidden');
+      });
 
-        if (!results.length) {
-          searchDrop.innerHTML = `<div style="padding:14px;text-align:center;color:var(--text-muted);font-size:12.5px;">No matching records found.</div>`;
-        } else {
-          searchDrop.innerHTML = results.slice(0, 9).map((r, idx) => `
-            <div class="search-result-item" data-idx="${idx}">
-              <div>
-                <div style="font-weight:600;font-size:13px;">${AHMS.UI.esc(r.title)} <small style="color:var(--forest-600);">[${r.type}]</small></div>
-                <small style="color:var(--text-muted);">${AHMS.UI.esc(r.sub)}</small>
-              </div>
-              ${AHMS.UI.statusBadge(r.badge)}
-            </div>
-          `).join('');
-          searchDrop.querySelectorAll('.search-result-item').forEach((el) => {
-            el.addEventListener('click', () => {
-              searchDrop.classList.add('hidden');
-              searchInp.value = '';
-              results[Number(el.dataset.idx)].action();
-            });
+      // Keep dynamically filtered tables mobile-friendly
+      const mainEl = document.getElementById('main-content');
+      if (mainEl && typeof MutationObserver !== 'undefined') {
+        let rafScheduled = false;
+        const observer = new MutationObserver(() => {
+          if (rafScheduled) return;
+          rafScheduled = true;
+          const schedule = window.requestAnimationFrame || ((fn) => setTimeout(fn, 16));
+          schedule(() => {
+            rafScheduled = false;
+            AHMS.UI.enhanceMobileTables(mainEl);
           });
-        }
-        searchDrop.classList.remove('hidden');
-      });
+        });
+        observer.observe(mainEl, { childList: true, subtree: true });
+      }
+
+      const bindGlobalSearch = (searchInp, searchDrop, onSelected = null) => {
+        searchInp?.addEventListener('input', () => {
+          const q = searchInp.value.trim().toLowerCase();
+          if (q.length < 2) {
+            searchDrop.classList.add('hidden');
+            return;
+          }
+          const results = [];
+          AHMS.Data.getPatients().forEach((p) => {
+            if (`${p.id} ${p.fullName} ${p.mobile}`.toLowerCase().includes(q)) {
+              results.push({ type: 'Patient', title: p.fullName, sub: `${p.id} · ${p.mobile}`, badge: p.workflowStatus, action: () => AHMS.Receptionist.openPatientHistoryModal(p.id) });
+            }
+          });
+          AHMS.Data.getDoctors().forEach((d) => {
+            if (`${d.id} ${d.name} ${d.specialization}`.toLowerCase().includes(q)) {
+              results.push({ type: 'Doctor', title: d.name, sub: d.specialization, badge: d.availability, action: () => AHMS.Admin.openDoctorProfile(d.id) });
+            }
+          });
+          AHMS.Data.getBeds().forEach((b) => {
+            if (`${b.bedNumber} ${b.ward}`.toLowerCase().includes(q)) {
+              results.push({
+                type: 'Bed',
+                title: `${b.bedNumber} (${b.ward})`,
+                sub: `₹${b.dailyRate}/day`,
+                badge: b.status,
+                action: () => b.currentAdmissionId ? AHMS.IPD.openAdmissionChartModal(b.currentAdmissionId) : AHMS.IPD.openAdmitModal(null, b.id)
+              });
+            }
+          });
+          AHMS.Data.getInvoices().forEach((inv) => {
+            if (`${inv.id} ${inv.patientId}`.toLowerCase().includes(q)) {
+              results.push({ type: 'Invoice', title: inv.id, sub: `Patient: ${inv.patientId} · ${AHMS.UI.formatCurrency(inv.total)}`, badge: inv.status, action: () => AHMS.Billing.openInvoiceDetailModal(inv.id) });
+            }
+          });
+
+          if (!results.length) {
+            searchDrop.innerHTML = `<div style="padding:14px;text-align:center;color:var(--text-muted);font-size:12.5px;">No matching records found.</div>`;
+          } else {
+            searchDrop.innerHTML = results.slice(0, 9).map((r, idx) => `
+              <div class="search-result-item" data-idx="${idx}">
+                <div>
+                  <div style="font-weight:600;font-size:13px;">${AHMS.UI.esc(r.title)} <small style="color:var(--forest-600);">[${r.type}]</small></div>
+                  <small style="color:var(--text-muted);">${AHMS.UI.esc(r.sub)}</small>
+                </div>
+                ${AHMS.UI.statusBadge(r.badge)}
+              </div>
+            `).join('');
+            searchDrop.querySelectorAll('.search-result-item').forEach((el) => {
+              el.addEventListener('click', () => {
+                searchDrop.classList.add('hidden');
+                searchInp.value = '';
+                if (onSelected) onSelected();
+                results[Number(el.dataset.idx)].action();
+              });
+            });
+          }
+          searchDrop.classList.remove('hidden');
+        });
+      };
+
+      bindGlobalSearch(document.getElementById('global-search-input'), document.getElementById('global-search-results'));
+      bindGlobalSearch(mobSearchInp, document.getElementById('mobile-search-results'), () => mobSearchBar?.classList.add('hidden'));
     }
   };
 
